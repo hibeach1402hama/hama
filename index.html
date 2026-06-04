@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HAMA — Happy Asset Mapping Adviser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=DM+Serif+Display:ital@0;1&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --ink:#0e0e0e;--paper:#f5f2ec;--paper2:#ede9df;--paper3:#e3ddd1;
+  --gold:#b8902a;--teal:#1e6b6b;--red:#c0392b;--blue:#2a4b8b;
+  --purple:#5b3a8a;--green:#1e7a4a;--muted:#7a7060;--border:#ccc7bb;--radius:4px;
+  --sans:'Noto Sans JP',sans-serif;--serif:'DM Serif Display',serif;--mono:'Space Mono',monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:14px}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);min-height:100vh;
+  background-image:radial-gradient(circle at 15% 20%,rgba(184,144,42,.06) 0%,transparent 50%),radial-gradient(circle at 85% 80%,rgba(30,107,107,.06) 0%,transparent 50%);}
+
+/* HEADER */
+header{display:flex;align-items:center;justify-content:space-between;padding:16px 32px 12px;border-bottom:1.5px solid var(--border);background:var(--paper);position:sticky;top:0;z-index:100;}
+.logo-wrap{display:flex;flex-direction:column;gap:1px}
+.logo-main{font-family:var(--serif);font-size:1.5rem;color:var(--ink);letter-spacing:.01em}
+.logo-sub{font-family:var(--mono);font-size:.58rem;color:var(--muted);letter-spacing:.14em;text-transform:uppercase}
+.header-right{display:flex;align-items:center;gap:10px}
+.header-badge{background:var(--gold);color:#fff;font-family:var(--mono);font-size:.58rem;padding:3px 9px;border-radius:2px;letter-spacing:.08em;text-transform:uppercase}
+.upload-btn-wrap{position:relative}
+.upload-btn{font-family:var(--mono);font-size:.62rem;padding:5px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--paper2);color:var(--muted);cursor:pointer;letter-spacing:.05em;white-space:nowrap}
+.upload-btn:hover{border-color:var(--gold);color:var(--ink)}
+#file-input{display:none}
+
+/* PAGE */
+.page{padding:22px 32px 48px;max-width:1440px;margin:0 auto}
+
+/* MONTH NAV */
+.month-nav{display:flex;align-items:center;gap:0;margin-bottom:20px;background:var(--paper2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;width:fit-content}
+.nav-arrow{font-family:var(--mono);font-size:1rem;padding:8px 16px;background:transparent;border:none;cursor:pointer;color:var(--muted);transition:all .12s;line-height:1}
+.nav-arrow:hover{background:var(--paper3);color:var(--ink)}
+.nav-arrow:disabled{opacity:.3;cursor:not-allowed}
+.month-display{font-family:var(--mono);font-size:.8rem;padding:8px 20px;min-width:120px;text-align:center;border-left:1px solid var(--border);border-right:1px solid var(--border);color:var(--ink);letter-spacing:.06em}
+.month-display .cur{font-size:.95rem;font-weight:700}
+.month-display .cmp-lbl{font-size:.62rem;color:var(--gold);margin-top:2px}
+.cmp-btn{font-family:var(--mono);font-size:.62rem;padding:8px 12px;background:transparent;border:none;cursor:pointer;color:var(--muted);letter-spacing:.05em;transition:all .12s;border-left:1px solid var(--border)}
+.cmp-btn:hover{background:var(--paper3);color:var(--ink)}.cmp-btn.on{background:var(--gold);color:#fff}
+.cmp-section{display:flex;align-items:center;gap:0;margin-left:12px;background:var(--paper2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+
+/* SERIES */
+.series-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.series-label{font-family:var(--mono);font-size:.62rem;color:var(--muted);letter-spacing:.06em;white-space:nowrap}
+.sbtn{font-family:var(--mono);font-size:.63rem;padding:4px 9px;border:1px solid var(--border);border-radius:var(--radius);background:var(--paper);color:var(--muted);cursor:pointer;letter-spacing:.03em;transition:all .12s}
+.sbtn.on{color:#fff;border-color:transparent}
+
+/* MAIN GRID */
+.main-grid{display:grid;grid-template-columns:1.55fr 1fr;gap:18px;align-items:start;margin-bottom:20px}
+@media(max-width:900px){.main-grid{grid-template-columns:1fr}}
+
+/* PANEL */
+.panel{background:var(--paper);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.panel-hd{display:flex;align-items:center;justify-content:space-between;padding:11px 16px 9px;border-bottom:1px solid var(--border);background:var(--paper2)}
+.panel-title{font-family:var(--serif);font-size:.95rem;color:var(--ink)}
+.panel-tag{font-family:var(--mono);font-size:.58rem;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+.panel-body{padding:14px}
+.chart-wrap{position:relative;width:100%}
+.zero-note{font-size:.63rem;color:var(--muted);font-family:var(--mono);margin-top:5px;letter-spacing:.04em}
+.legend-row{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:9px}
+.li{display:flex;align-items:center;gap:5px;font-size:.7rem;color:var(--muted)}
+.ld{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:12px}
+.kpi{padding:9px 9px 7px;background:var(--paper2);border:1px solid var(--border);border-radius:var(--radius)}
+.kpi-l{font-family:var(--mono);font-size:.58rem;color:var(--muted);letter-spacing:.06em;margin-bottom:2px;text-transform:uppercase}
+.kpi-v{font-size:.88rem;font-weight:700;color:var(--ink);letter-spacing:-.02em}
+.kpi-d{font-family:var(--mono);font-size:.63rem;margin-top:2px}
+.up{color:var(--green)}.dn{color:var(--red)}.nc{color:var(--muted)}
+.spider-leg{display:flex;gap:14px;margin-bottom:9px}
+
+/* MATRIX */
+.matrix-panel{margin-bottom:20px}
+.matrix-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{font-size:.68rem;padding:5px 7px;text-align:center;border:.5px solid var(--border);white-space:nowrap}
+th{font-family:var(--mono);font-weight:400;background:var(--paper2);color:var(--muted);letter-spacing:.04em;position:sticky;top:0;z-index:2}
+th.row-hdr{text-align:left;position:sticky;left:0;z-index:3}
+td.row-hdr{text-align:left;padding-left:10px;font-weight:500;position:sticky;left:0;background:var(--paper2);z-index:1;border-right:1.5px solid var(--border)}
+tr.sec-row td{background:var(--paper3)!important;font-family:var(--mono);font-size:.6rem;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;font-weight:700}
+
+/* FUTURE SECTION */
+.future-section{margin-bottom:20px}
+.future-nav{display:flex;align-items:center;gap:0;margin-bottom:14px;background:var(--paper2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;width:fit-content}
+.future-slider-wrap{display:flex;align-items:center;gap:12px;padding:8px 16px;border-left:1px solid var(--border)}
+.future-slider-wrap label{font-family:var(--mono);font-size:.62rem;color:var(--muted);white-space:nowrap}
+#future-range{width:160px;accent-color:var(--gold)}
+.future-year-out{font-family:var(--mono);font-size:.82rem;font-weight:700;color:var(--ink);min-width:50px}
+
+/* SIM */
+.sim-section{border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.sim-hd{display:flex;align-items:center;justify-content:space-between;padding:11px 16px;background:var(--paper2);border-bottom:1px solid var(--border);cursor:pointer;user-select:none}
+.sim-hd:hover{background:var(--paper3)}
+.sim-title{font-family:var(--serif);font-size:.92rem}
+.sim-icon{font-family:var(--mono);font-size:.72rem;color:var(--muted);transition:transform .2s}
+.sim-icon.open{transform:rotate(180deg)}
+.sim-body{display:none;padding:16px}.sim-body.open{display:block}
+.sim-form-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:12px}
+@media(max-width:800px){.sim-form-grid{grid-template-columns:repeat(2,1fr)}}
+.field{display:flex;flex-direction:column;gap:3px}
+.field label{font-family:var(--mono);font-size:.6rem;color:var(--muted);letter-spacing:.05em;text-transform:uppercase}
+.field input{font-family:var(--sans);font-size:.8rem;padding:5px 9px;border:1px solid var(--border);border-radius:var(--radius);background:var(--paper);color:var(--ink);width:100%}
+.field input:focus{outline:none;border-color:var(--gold)}
+.sim-actions{display:flex;gap:8px;margin-bottom:14px}
+.btn-run{font-family:var(--mono);font-size:.7rem;padding:6px 16px;border-radius:var(--radius);border:1px solid var(--gold);background:var(--gold);color:#fff;cursor:pointer;letter-spacing:.06em}
+.btn-run:hover{opacity:.85}
+.btn-reset{font-family:var(--mono);font-size:.7rem;padding:6px 12px;border-radius:var(--radius);border:1px solid var(--border);background:var(--paper);color:var(--muted);cursor:pointer;letter-spacing:.05em}
+.sim-result{display:none}
+.sim-kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:12px}
+@media(max-width:700px){.sim-kpi-row{grid-template-columns:repeat(2,1fr)}}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.panel{animation:fadeUp .3s ease both}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-wrap">
+    <span class="logo-main">HAMA</span>
+    <span class="logo-sub">Happy Asset Mapping Adviser</span>
+  </div>
+  <div class="header-right">
+    <span class="header-badge" id="data-badge">サンプルデータ</span>
+    <button class="upload-btn" onclick="downloadExcel()" style="border-color:var(--gold);color:var(--gold)">⬇ 雛形ダウンロード</button>
+    <div class="upload-btn-wrap">
+      <label class="upload-btn" for="file-input">📂 Excelをアップロード</label>
+      <input type="file" id="file-input" accept=".xlsx,.xls">
+    </div>
+  </div>
+</header>
+
+<div class="page">
+
+  <!-- MONTH NAVIGATOR -->
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px">
+    <div class="month-nav">
+      <button class="nav-arrow" id="prev-btn" onclick="shiftMonth(-1)">◀</button>
+      <div class="month-display">
+        <div class="cur" id="cur-month-lbl">—</div>
+        <div style="font-size:.6rem;color:var(--muted);margin-top:1px">基準月</div>
+      </div>
+      <button class="nav-arrow" id="next-btn" onclick="shiftMonth(1)">▶</button>
+      <button class="cmp-btn on" id="cmp-toggle" onclick="toggleCmp()">比較 ON</button>
+    </div>
+    <div class="cmp-section" id="cmp-section">
+      <button class="nav-arrow" onclick="shiftCmp(-1)">◀</button>
+      <div class="month-display">
+        <div class="cur" id="cmp-month-lbl">—</div>
+        <div style="font-size:.6rem;color:var(--gold);margin-top:1px">比較月</div>
+      </div>
+      <button class="nav-arrow" onclick="shiftCmp(1)">▶</button>
+    </div>
+  </div>
+
+  <!-- SERIES TOGGLES -->
+  <div class="series-row">
+    <span class="series-label">系列：</span>
+    <div id="series-btns"></div>
+  </div>
+
+  <!-- MAIN: COMBO + SPIDER -->
+  <div class="main-grid">
+    <div class="panel">
+      <div class="panel-hd">
+        <span class="panel-title">複合グラフ — 月次推移</span>
+        <span class="panel-tag">Composite · Monthly</span>
+      </div>
+      <div class="panel-body">
+        <div class="legend-row" id="combo-leg"></div>
+        <div class="chart-wrap" style="height:300px"><canvas id="combo-chart"></canvas></div>
+        <p class="zero-note">▸ 収支差額・現金残高はマイナス圏を含む / 縦線 = 選択月</p>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-hd">
+        <span class="panel-title">スパイダーチャート — 6項目</span>
+        <span class="panel-tag">Radar · 6 Axes</span>
+      </div>
+      <div class="panel-body">
+        <div class="spider-leg" id="spider-leg"></div>
+        <!-- スケール設定 -->
+        <div id="scale-settings" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;padding:8px 10px;background:var(--paper2);border:1px solid var(--border);border-radius:var(--radius)">
+          <div style="font-size:.62rem;color:var(--muted);font-family:var(--mono);letter-spacing:.06em;width:100%;margin-bottom:2px">▸ スケール上限（100pt基準値）</div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <label style="font-size:.65rem;color:var(--muted);white-space:nowrap;font-family:var(--mono)">収入 上限</label>
+            <input id="scale-inc" type="number" value="2000000" step="100000" min="100000"
+              style="font-size:.75rem;padding:3px 7px;border:1px solid var(--border);border-radius:var(--radius);background:var(--paper);color:var(--ink);width:110px;font-family:var(--sans)"
+              oninput="updateScale()">
+            <span style="font-size:.62rem;color:var(--muted)">円/月</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <label style="font-size:.65rem;color:var(--muted);white-space:nowrap;font-family:var(--mono)">資産 上限</label>
+            <input id="scale-asset" type="number" value="100000000" step="10000000" min="1000000"
+              style="font-size:.75rem;padding:3px 7px;border:1px solid var(--border);border-radius:var(--radius);background:var(--paper);color:var(--ink);width:130px;font-family:var(--sans)"
+              oninput="updateScale()">
+            <span style="font-size:.62rem;color:var(--muted)">円</span>
+          </div>
+          <div id="scale-preview" style="font-size:.6rem;color:var(--gold);font-family:var(--mono);align-self:center"></div>
+        </div>
+        <div class="chart-wrap" style="height:260px"><canvas id="spider-chart"></canvas></div>
+        <div class="kpi-grid" id="kpi-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MATRIX (color-free) -->
+  <div class="panel matrix-panel">
+    <div class="panel-hd">
+      <span class="panel-title">マトリックス — 全項目 × 月次</span>
+      <span class="panel-tag">Matrix</span>
+    </div>
+    <div class="panel-body" style="padding:0">
+      <div class="matrix-wrap">
+        <table><thead id="matrix-head"></thead><tbody id="matrix-body"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- FUTURE: 2028年以降 年次 -->
+  <div class="panel future-section">
+    <div class="panel-hd">
+      <span class="panel-title">将来推移 — 2028年以降（年次）</span>
+      <span class="panel-tag">Future · Annual</span>
+    </div>
+    <div class="panel-body">
+      <div style="display:flex;align-items:center;gap:16px;margin-bottom:14px;flex-wrap:wrap">
+        <div class="future-nav">
+          <button class="nav-arrow" onclick="shiftFuture(-1)">◀</button>
+          <div class="month-display">
+            <div class="cur" id="future-year-lbl">2028年</div>
+            <div style="font-size:.6rem;color:var(--muted);margin-top:1px">選択年</div>
+          </div>
+          <button class="nav-arrow" onclick="shiftFuture(1)">▶</button>
+        </div>
+        <div class="future-slider-wrap">
+          <label>年代スライダー：</label>
+          <input type="range" id="future-range" min="0" max="0" step="1" value="0" oninput="onFutureSlide(this.value)">
+          <span class="future-year-out" id="future-range-out">2028年</span>
+        </div>
+      </div>
+      <!-- 将来系列トグル（月次と同じ系列） -->
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+        <span style="font-family:var(--mono);font-size:.62rem;color:var(--muted);letter-spacing:.06em">系列：</span>
+        <div id="future-series-btns"></div>
+      </div>
+      <!-- 将来推移スケール設定 -->
+      <div id="future-scale-settings" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;padding:8px 10px;background:var(--paper2);border:1px solid var(--border);border-radius:var(--radius)">
+        <div style="font-family:var(--mono);font-size:.62rem;color:var(--muted);letter-spacing:.06em;width:100%;margin-bottom:2px">▸ 軸スケール上限（任意入力）</div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <label style="font-size:.65rem;color:var(--muted);white-space:nowrap;font-family:var(--mono)">収入・収支軸 上限</label>
+          <input id="fscale-inc" type="number" value="" step="100" min="1" placeholder="例: 1000"
+            style="font-size:.75rem;padding:3px 7px;border:1px solid var(--border);border-radius:var(--radius);background:var(--paper);color:var(--ink);width:110px;font-family:var(--sans)"
+            oninput="renderFuture()">
+          <span style="font-size:.62rem;color:var(--muted)">万円/年（空白=自動）</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <label style="font-size:.65rem;color:var(--muted);white-space:nowrap;font-family:var(--mono)">資産軸 上限</label>
+          <input id="fscale-asset" type="number" value="" step="500" min="1" placeholder="例: 5000"
+            style="font-size:.75rem;padding:3px 7px;border:1px solid var(--border);border-radius:var(--radius);background:var(--paper);color:var(--ink);width:110px;font-family:var(--sans)"
+            oninput="renderFuture()">
+          <span style="font-size:.62rem;color:var(--muted)">万円（空白=自動）</span>
+        </div>
+        <div id="fscale-preview" style="font-size:.6rem;color:var(--gold);font-family:var(--mono);align-self:center"></div>
+      </div>
+      <div class="legend-row" id="future-leg"></div>
+      <div class="chart-wrap" style="height:255px"><canvas id="future-chart"></canvas></div>
+      <div class="kpi-grid" id="future-kpi" style="margin-top:12px;grid-template-columns:repeat(4,1fr)"></div>
+    </div>
+  </div>
+
+  <!-- SIMULATOR -->
+  <div class="sim-section">
+    <div class="sim-hd" onclick="toggleSim()">
+      <span class="sim-title">シミュレーター — 条件を変えて将来を試算</span>
+      <span class="sim-icon" id="sim-icon">▼</span>
+    </div>
+    <div class="sim-body" id="sim-body">
+      <div class="sim-form-grid">
+        <div class="field"><label>月手取り給与</label><input id="s-salary" type="number" value="370000" step="10000"></div>
+        <div class="field"><label>年間賞与合計</label><input id="s-bonus" type="number" value="2000000" step="100000"></div>
+        <div class="field"><label>副業・その他収入/月</label><input id="s-side" type="number" value="0" step="10000"></div>
+        <div class="field"><label>運用益/月</label><input id="s-invest" type="number" value="99000" step="10000"></div>
+        <div class="field"><label>家賃/月</label><input id="s-rent" type="number" value="200000" step="5000"></div>
+        <div class="field"><label>食費/月</label><input id="s-food" type="number" value="50000" step="5000"></div>
+        <div class="field"><label>交通費/月</label><input id="s-trans" type="number" value="15000" step="5000"></div>
+        <div class="field"><label>交際費/月</label><input id="s-social" type="number" value="50000" step="5000"></div>
+        <div class="field"><label>学費/月</label><input id="s-tuition" type="number" value="40000" step="5000"></div>
+        <div class="field"><label>ローン/月</label><input id="s-loan" type="number" value="25000" step="5000"></div>
+        <div class="field"><label>イベント支出/年</label><input id="s-event" type="number" value="300000" step="100000"></div>
+        <div class="field"><label>試算期間（ヶ月）</label><input id="s-months" type="number" value="36" min="12" max="120" step="12"></div>
+      </div>
+      <div class="sim-actions">
+        <button class="btn-run" onclick="runSim()">▶ 試算する</button>
+        <button class="btn-reset" onclick="resetSim()">↺ リセット</button>
+      </div>
+      <div class="sim-result" id="sim-result">
+        <div class="sim-kpi-row" id="sim-kpi"></div>
+        <div class="legend-row">
+          <span class="li"><span class="ld" style="background:#2a4b8b"></span>実績</span>
+          <span class="li"><span class="ld" style="background:#1e7a4a"></span>シミュレーション</span>
+        </div>
+        <div class="chart-wrap" style="height:220px"><canvas id="sim-chart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /page -->
+
+<script>
+/* ══════════════════════════════════════════
+   DEFAULT DATA (シート2 / 2026-2027 月次)
+   ══════════════════════════════════════════ */
+const DEFAULT_MONTHS=["2026/04","2026/05","2026/06","2026/07","2026/08","2026/09","2026/10","2026/11","2026/12","2027/01","2027/02","2027/03","2027/04","2027/05","2027/06","2027/07","2027/08","2027/09","2027/10","2027/11","2027/12"];
+const DEFAULT_R={
+  inc:  [370000,469000,473500,1478675,484626,491470,499341,508392,1518801,530771,544536,560367,578572,599508,623584,1651271,683112,719729,761838,810264,1865953],
+  exp:  [400000,430000,434500,739675,1045626,462470,470341,479392,989801,501771,515536,531367,1364572,585508,609584,1237271,669112,1805729,747838,796264,851953],
+  bal:  [-30000,39000,39000,739000,-561000,29000,29000,29000,529000,29000,29000,29000,-786000,14000,14000,414000,14000,-1086000,14000,14000,1014000],
+  cash: [-30000,9000,48000,787000,226000,255000,284000,313000,842000,871000,900000,929000,143000,157000,171000,585000,599000,-487000,-473000,-459000,555000],
+  asset:[3170000,3239000,3312500,4091175,3575801,3657271,3746612,3845004,4453805,4574575,4709112,4859478,4213050,4387558,4586141,5212412,5470524,4665253,5002091,5387354,6828307],
+  wantT:[0,0,0,10,0,0,0,0,10,10,10,10,20,20,20,20,20,20,20,20,20],
+  avg_h:[47.5,47.5,47.5,47.5,48.75,48.75,56.25,56.25,53.75,53.75,53.75,53.75,53.75,53.75,53.75,62.5,62.5,62.5,62.5,62.5,62.5],
+  ach:  [33,35,37,38,40,42,43,45,48,52,55,54,57,60,63,66,69,67,69,70,73],
+  hito: [10,10,10,10,10,15,15,15,15,15,10,10,10,10,13,13,10,10,13,13,13],
+  work: [60,60,60,60,60,60,60,60,60,55,55,55,50,50,50,50,50,50,50,50,50],
+  mental:[30,30,30,30,30,30,40,40,40,40,40,40,40,40,40,65,65,65,65,65,65],
+  stamina:[65,65,65,65,45,45,65,65,65,65,65,65,65,65,65,65,65,65,65,65,65],
+  sleep:[35,35,35,35,60,60,60,60,50,50,50,50,50,50,50,60,60,60,60,60,60],
+};
+
+/* 将来年次データ（2028年以降・年単位 — 月次と同じ系列） */
+const FUTURE_YEARS_LABEL=[];
+const FUTURE_R={
+  inc:[],exp:[],bal:[],cash:[],asset:[],
+  work:[],wantT:[],
+  avg_h:[],stamina:[],mental:[],sleep:[],
+  ach:[],hito:[],
+};
+(function(){
+  const BASE_YEAR=2028;
+  // 年次収入（年額）
+  const rawInc=   [8000000,8000000,8000000,8000000,8000000,8000000,8000000,8000000,8000000,8000000,6350000,6350000,6350000,6350000,6350000,4350000,4350000,4350000,3350000,5150000,5150000,3150000,3150000,3150000,3150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000];
+  const rawExp=   [7500000,7500000,7500000,7500000,7500000,8500000,7500000,7500000,7500000,7500000,6200000,6200000,6200000,6200000,6200000,4500000,4500000,4500000,3650000,4730000,4730000,3530000,3160000,3160000,3160000,4380000,4380000,4380000,4380000,4380000,4180000,4180000,4180000,4180000,4180000,3680000,3680000,3680000,3680000,3680000,3680000,3680000,3680000,3680000,3180000,3180000,3180000,3180000,3180000,3180000,3180000];
+  const rawAsset= [500000,1000000,1500000,2000000,2500000,2000000,2500000,3000000,3500000,4000000,21500000,21650000,21800000,21950000,22100000,21950000,21800000,21650000,21350000,21770000,22190000,21810000,21800000,21790000,21780000,19550000,17320000,15090000,12860000,10630000,8600000,6570000,4540000,2510000,480000,-1050000,-2580000,-4110000,-5640000,-7170000,-8700000,-10230000,-11760000,-13290000,-14820000,-15850000,-16880000,-17910000,-18940000,-19970000,-20000000];
+  // 現金残高（資産と同じ推移で簡易算出）
+  const rawCash=  rawAsset.map((v,i)=>Math.round(v*0.6));
+  // 時間（仕事%・自由%）
+  const rawWork=  [60,60,58,58,55,55,52,50,45,40,30,20,10,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+  const rawWant=  [0,0,2,5,8,8,10,12,15,20,25,30,35,40,45,50,55,55,60,65,65,70,70,75,75,80,85,85,90,90,95,95,97,97,97,97,97,97,97,95,95,90,90,85,85,80,75,70,60,50,40];
+  // 健康（体力・精神・睡眠・平均）
+  const rawStam=  [78,78,76,75,74,73,72,71,70,69,68,67,66,65,64,63,62,61,60,58,56,54,52,50,48,46,44,42,40,38,36,34,32,30,28,26,24,22,20,18,16,14,13,12,11,10,9,8,7,6,5];
+  const rawMent=  [55,58,60,62,62,63,65,65,66,66,65,65,64,63,62,61,60,59,58,56,54,52,50,48,46,44,42,40,38,36,34,32,30,28,26,24,22,20,18,16,14,12,11,10,9,8,7,6,5,4,3];
+  const rawSleep= [60,60,62,62,63,63,64,64,65,65,64,63,62,61,60,59,58,57,56,55,54,52,50,48,46,44,42,40,38,36,34,32,30,28,26,24,22,20,18,16,14,12,11,10,9,8,7,6,5,4,3];
+  const rawH=     rawStam.map((_,i)=>Math.round((rawStam[i]+rawMent[i]+rawSleep[i])/3));
+  // やりたいこと・人間関係
+  const rawAch=   [5,8,12,16,20,24,28,32,36,40,44,48,52,56,60,62,64,66,68,70,72,74,76,78,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,97,97,97,97,97,97,97,95,90];
+  const rawHito=  [10,10,10,10,10,12,12,15,15,15,18,18,20,20,20,20,22,22,22,20,20,18,18,16,16,14,14,12,12,10,10,10,10,10,8,8,8,8,6,6,6,6,5,5,5,5,4,4,3,3,3];
+
+  for(let i=0;i<rawInc.length;i++){
+    FUTURE_YEARS_LABEL.push((BASE_YEAR+i)+'年');
+    FUTURE_R.inc.push(rawInc[i]);
+    FUTURE_R.exp.push(rawExp[i]);
+    FUTURE_R.bal.push(rawInc[i]-rawExp[i]);
+    FUTURE_R.cash.push(rawCash[i]);
+    FUTURE_R.asset.push(rawAsset[i]);
+    FUTURE_R.work.push(rawWork[i]);
+    FUTURE_R.wantT.push(rawWant[i]);
+    FUTURE_R.stamina.push(rawStam[i]);
+    FUTURE_R.mental.push(rawMent[i]);
+    FUTURE_R.sleep.push(rawSleep[i]);
+    FUTURE_R.avg_h.push(rawH[i]);
+    FUTURE_R.ach.push(rawAch[i]);
+    FUTURE_R.hito.push(rawHito[i]);
+  }
+})();
+
+/* ══════════════════════════════════
+   STATE
+   ══════════════════════════════════ */
+let MONTHS = [...DEFAULT_MONTHS];
+let R = JSON.parse(JSON.stringify(DEFAULT_R));
+let curIdx = 0;
+let cmpIdx = MONTHS.length - 1;
+let cmpOn  = true;
+let futureIdx = 0;
+
+/* ══════════════════════════════════
+   AXES / SERIES
+   ══════════════════════════════════ */
+// スパイダーチャート軸：ユーザー設定可能なスケール
+let SCALE_INC   = 2000000;   // 収入 上限（円/月）: デフォルト200万
+let SCALE_ASSET = 100000000; // 資産 上限（円）: デフォルト1億
+
+function updateScale(){
+  const newInc  = parseInt(document.getElementById('scale-inc').value)  || 2000000;
+  const newAsset= parseInt(document.getElementById('scale-asset').value) || 100000000;
+  SCALE_INC   = Math.max(100000,  newInc);
+  SCALE_ASSET = Math.max(1000000, newAsset);
+  // プレビュー表示
+  const prev = document.getElementById('scale-preview');
+  if(prev){
+    prev.textContent =
+      `収入: ¥${(SCALE_INC/10000).toFixed(0)}万/月=100pt  ／  資産: ¥${(SCALE_ASSET/10000).toFixed(0)}万=100pt`;
+  }
+  renderSpider();
+}
+
+const AXES=[
+  {key:'inc',  label:'収入',
+   toScore:v=>Math.max(0,Math.min(100,Math.round(Math.max(0,v)/SCALE_INC*100))),
+   fmt:v=>'¥'+(v/10000).toFixed(0)+'万',
+   get note(){return `月¥0〜${(SCALE_INC/10000).toFixed(0)}万→0〜100pt`;}},
+  {key:'asset',label:'資産',
+   toScore:v=>Math.max(0,Math.min(100,Math.round(Math.max(0,v)/SCALE_ASSET*100))),
+   fmt:v=>'¥'+(v/10000).toFixed(0)+'万',
+   get note(){return `¥0〜${(SCALE_ASSET/10000).toFixed(0)}万→0〜100pt`;}},
+  {key:'wantT',label:'時間自由度',
+   toScore:v=>Math.max(0,Math.min(100,Math.round(+v))),
+   fmt:v=>v+'%', note:'0〜100%そのまま'},
+  {key:'avg_h',label:'健康',
+   toScore:v=>Math.max(0,Math.min(100,Math.round(+v))),
+   fmt:v=>(+v).toFixed(1)+'pt', note:'0〜100ptそのまま'},
+  {key:'ach',  label:'やりたいこと',
+   toScore:v=>Math.max(0,Math.min(100,Math.round(+v))),
+   fmt:v=>v+'%', note:'0〜100%そのまま'},
+  {key:'hito', label:'人間関係',
+   toScore:v=>Math.max(0,Math.min(100,Math.round(+v))),
+   fmt:v=>v+'%', note:'0〜100%そのまま'},
+];
+function norm(key,val){return AXES.find(a=>a.key===key).toScore(val);}
+function scores(idx){return AXES.map(ax=>ax.toScore(R[ax.key][idx]));}
+
+const SERIES=[
+  {id:'inc',  label:'収入',    key:'inc',   color:'#2a4b8b',type:'bar', yAxis:'yM',vis:true},
+  {id:'bal',  label:'収支差額',key:'bal',   color:'#1e7a4a',type:'line',yAxis:'yM',vis:true, dash:[6,3]},
+  {id:'cash', label:'現金残高',key:'cash',  color:'#b8902a',type:'line',yAxis:'yM',vis:true, dash:[3,2]},
+  {id:'asset',label:'資産',    key:'asset', color:'#5b3a8a',type:'line',yAxis:'yA',vis:true},
+  {id:'wantT',label:'時間自由',key:'wantT', color:'#c0392b',type:'line',yAxis:'yP',vis:true},
+  {id:'avg_h',label:'健康',    key:'avg_h', color:'#1e6b6b',type:'line',yAxis:'yP',vis:true},
+  {id:'ach',  label:'達成率',  key:'ach',   color:'#6b3a9a',type:'line',yAxis:'yP',vis:true},
+  {id:'hito', label:'人間関係',key:'hito',  color:'#1e6b50',type:'line',yAxis:'yP',vis:false},
+];
+
+/* ══════════════════════════════════
+   UTILS
+   ══════════════════════════════════ */
+const CHARTS={};
+function mkChart(id,cfg){if(CHARTS[id])CHARTS[id].destroy();CHARTS[id]=new Chart(document.getElementById(id),cfg);}
+const gc='rgba(0,0,0,0.06)',tc='#7a7060';
+const fmtM=v=>{const a=Math.abs(Math.round(v));const s=v<0?'-':'';
+  if(a>=10000000)return s+'¥'+(a/10000000).toFixed(1)+'千万';
+  if(a>=1000000) return s+'¥'+(a/10000).toFixed(0)+'万';
+  return s+'¥'+(a/10000).toFixed(1)+'万';};
+
+/* ══════════════════════════════════
+   ANNOTATION PLUGIN
+   ══════════════════════════════════ */
+const annotPlugin={id:'annot',afterDraw(chart,_,opts){
+  if(!opts||!opts.annotations)return;
+  const{ctx,chartArea,scales}=chart;
+  Object.values(opts.annotations).forEach(a=>{
+    if(a.type!=='line')return;
+    ctx.save();
+    ctx.strokeStyle=a.borderColor||'#000';ctx.lineWidth=a.borderWidth||1;
+    ctx.setLineDash(a.borderDash||[]);
+    if(a.xMin!=null){
+      const sc=scales.x;if(!sc){ctx.restore();return;}
+      const x=sc.getPixelForValue(a.xMin);
+      ctx.beginPath();ctx.moveTo(x,chartArea.top);ctx.lineTo(x,chartArea.bottom);ctx.stroke();
+      if(a.label&&a.label.display){
+        const txt=a.label.content||'';
+        ctx.font=`${a.label.font?.size||10}px monospace`;
+        const tw=ctx.measureText(txt).width;
+        const lx=a.label.position==='end'?x-tw-8:x+2;
+        ctx.fillStyle=a.label.backgroundColor||'#000';ctx.fillRect(lx,chartArea.top,tw+6,16);
+        ctx.fillStyle=a.label.color||'#fff';ctx.fillText(txt,lx+3,chartArea.top+12);
+      }
+    }
+    if(a.yMin!=null&&a.yScaleID){
+      const sc=scales[a.yScaleID];if(!sc){ctx.restore();return;}
+      const y=sc.getPixelForValue(a.yMin);
+      ctx.beginPath();ctx.moveTo(chartArea.left,y);ctx.lineTo(chartArea.right,y);ctx.stroke();
+    }
+    ctx.restore();
+  });
+}};
+Chart.register(annotPlugin);
+
+/* ══════════════════════════════════
+   SERIES BUTTONS
+   ══════════════════════════════════ */
+(function(){
+  const wrap=document.getElementById('series-btns');
+  SERIES.forEach(s=>{
+    const b=document.createElement('button');b.className='sbtn'+(s.vis?' on':'');
+    b.textContent=s.label;if(s.vis)b.style.background=s.color;
+    b.onclick=()=>{s.vis=!s.vis;b.classList.toggle('on',s.vis);b.style.background=s.vis?s.color:'';renderCombo();};
+    wrap.appendChild(b);
+  });
+})();
+
+/* ══════════════════════════════════
+   MONTH NAVIGATION
+   ══════════════════════════════════ */
+function shiftMonth(d){
+  curIdx=Math.max(0,Math.min(MONTHS.length-1,curIdx+d));
+  updateMonthLabels();renderAll();
+}
+function shiftCmp(d){
+  cmpIdx=Math.max(0,Math.min(MONTHS.length-1,cmpIdx+d));
+  updateMonthLabels();renderAll();
+}
+function toggleCmp(){
+  cmpOn=!cmpOn;
+  const btn=document.getElementById('cmp-toggle');
+  btn.textContent=cmpOn?'比較 ON':'比較 OFF';btn.classList.toggle('on',cmpOn);
+  document.getElementById('cmp-section').style.display=cmpOn?'flex':'none';
+  renderAll();
+}
+function updateMonthLabels(){
+  document.getElementById('cur-month-lbl').textContent=MONTHS[curIdx]||'—';
+  document.getElementById('cmp-month-lbl').textContent=MONTHS[cmpIdx]||'—';
+  document.getElementById('prev-btn').disabled=curIdx===0;
+  document.getElementById('next-btn').disabled=curIdx===MONTHS.length-1;
+}
+
+/* ══════════════════════════════════
+   FUTURE NAVIGATION
+   ══════════════════════════════════ */
+function shiftFuture(d){
+  futureIdx=Math.max(0,Math.min(FUTURE_YEARS_LABEL.length-1,futureIdx+d));
+  syncFutureUI();renderFuture();
+}
+function onFutureSlide(v){
+  futureIdx=+v;syncFutureUI();renderFuture();
+}
+function syncFutureUI(){
+  document.getElementById('future-year-lbl').textContent=FUTURE_YEARS_LABEL[futureIdx]||'—';
+  document.getElementById('future-range').value=futureIdx;
+  document.getElementById('future-range-out').textContent=FUTURE_YEARS_LABEL[futureIdx]||'—';
+}
+/* ══════════════════════════════════════════
+   EXCEL DOWNLOAD (SheetJS)
+   ══════════════════════════════════════════ */
+function downloadExcel(){
+  const WB=XLSX.utils.book_new();
+
+  /* ── シート2（月次）── */
+  const MONTHS_LABEL=MONTHS.map(m=>{const[y,mo]=m.split('/');return{y:+y,mo:+mo};});
+
+  // ヘッダー行（行1:年, 行2:月）
+  const aoa=[];
+  // 行0: 年行
+  const yearRow=['行','カテゴリ','項目','単位'];
+  let prevY=null;
+  MONTHS_LABEL.forEach(({y})=>{yearRow.push(y!==prevY?y:'');prevY=y;});
+  aoa.push(yearRow);
+  // 行1: 月行
+  const moRow=['','','',''];
+  MONTHS_LABEL.forEach(({mo})=>moRow.push(mo));
+  aoa.push(moRow);
+
+  const ROWS2=[
+    [0,'収入','手取給与','円',null],[1,'収入','賞与','円',null],[2,'収入','副業収入','円',null],
+    [3,'収入','不動産収入','円',null],[4,'収入','投資収入','円',null],[5,'収入','年金','円',null],
+    [6,'収入','その他収入','円',null],[7,'収入','BittradeX運用益','円',null],
+    [8,'収入','','','',],[9,'収入','','','',],[10,'収入','','','',],[11,'収入','','','',],
+    [12,'収入','収入小計','円','inc'],
+    [13,'支出','','','',],[14,'支出','','','',],
+    [15,'支出','家賃','円',null],[16,'支出','水道光熱','円',null],[17,'支出','通信費','円',null],
+    [18,'支出','食費','円',null],[19,'支出','交通費','円',null],[20,'支出','学費','円',null],
+    [21,'支出','交際費','円',null],[22,'支出','ローン','円',null],
+    [23,'支出','','','',],[24,'支出','','','',],
+    [25,'支出','投資(BittradeX)','円',null],[26,'支出','','','',],
+    [27,'支出','イベント','円',null],[28,'支出','','','',],
+    [29,'支出','支出合計','円','exp'],
+    [30,'収支','','','',],[31,'収支','収支合計','円','bal'],
+    [32,'資産','','','',],[33,'資産','','','',],[34,'資産','','','',],[35,'資産','','','',],
+    [36,'資産','','','',],[37,'資産','','','',],[38,'資産','','','',],[39,'資産','','','',],
+    [40,'資産','現金残高','円','cash'],[41,'資産','','','',],
+    [42,'資産','資産合計','円','asset'],
+    [43,'時間','','','',],[44,'時間','','','',],
+    [45,'時間','仕事%','%','work'],[46,'時間','生活%','%',null],[47,'時間','やりたいこと%','%','wantT'],
+    [48,'健康','','','',],
+    [49,'健康','健康','pt',null],[50,'健康','精神','pt','mental'],
+    [51,'健康','体力','pt','stamina'],[52,'健康','睡眠','pt','sleep'],
+    [53,'健康','健康平均','pt','avg_h'],
+    [54,'やりたいこと','','','',],[55,'やりたいこと','','','',],[56,'やりたいこと','','','',],
+    [57,'やりたいこと','','','',],[58,'やりたいこと','','','',],[59,'やりたいこと','','','',],[60,'やりたいこと','','','',],
+    [61,'やりたいこと','達成数','件','hito'],
+    [62,'やりたいこと','達成率','%','ach'],
+  ];
+  const keyMap={
+    inc:R.inc,exp:R.exp,bal:R.bal,cash:R.cash,asset:R.asset,
+    work:R.work,life:R.life||[],wantT:R.wantT,avg_h:R.avg_h,
+    ach:R.ach,hito:R.hito,mental:R.mental,stamina:R.stamina,sleep:R.sleep,
+  };
+  ROWS2.forEach(([ridx,cat,label,unit,key])=>{
+    const row=[ridx,cat,label,unit];
+    for(let ci=0;ci<MONTHS.length;ci++){
+      row.push(key&&keyMap[key]?keyMap[key][ci]:'');
+    }
+    aoa.push(row);
+  });
+
+  const ws2=XLSX.utils.aoa_to_sheet(aoa);
+  ws2['!cols']=[{wch:5},{wch:13},{wch:15},{wch:6},...MONTHS.map(()=>({wch:10}))];
+  XLSX.utils.book_append_sheet(WB,ws2,'シート2');
+
+  /* ── シート1（年次）── */
+  const h1=['No.','年齢','収入合計','給与収入','年金収入','その他収入',
+            '支出合計','生活費','医療費','その他支出','収支差額',
+            '資産合計','現金','不動産','金融資産',
+            '仕事%','自由%','健康スコア','体力','精神',
+            '達成率','達成件数','ヒト資産率','知合い','信用/信頼'];
+  const s1rows=[h1];
+  const FY_INC=[8000000,8000000,8000000,8000000,8000000,8000000,8000000,8000000,8000000,8000000,6350000,6350000,6350000,6350000,6350000,4350000,4350000,4350000,3350000,5150000,5150000,3150000,3150000,3150000,3150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000];
+  const FY_EXP=[7500000,7500000,7500000,7500000,7500000,8500000,7500000,7500000,7500000,7500000,6200000,6200000,6200000,6200000,6200000,4500000,4500000,4500000,3650000,4730000,4730000,3530000,3160000,3160000,3160000,4380000,4380000,4380000,4380000,4380000,4180000,4180000,4180000,4180000,4180000,3680000,3680000,3680000,3680000,3680000,3680000,3680000,3680000,3680000,3180000,3180000,3180000,3180000,3180000,3180000,3180000];
+  const FY_AST=[500000,1000000,1500000,2000000,2500000,2000000,2500000,3000000,3500000,4000000,21500000,21650000,21800000,21950000,22100000,21950000,21800000,21650000,21350000,21770000,22190000,21810000,21800000,21790000,21780000,19550000,17320000,15090000,12860000,10630000,8600000,6570000,4540000,2510000,480000,-1050000,-2580000,-4110000,-5640000,-7170000,-8700000,-10230000,-11760000,-13290000,-14820000,-15850000,-16880000,-17910000,-18940000,-19970000,-20000000];
+  const FY_WNT=[0,0,0,0,0,0,0,0,0,0,5,8,10,12,15,20,25,30,35,35,40,45,50,55,55,60,65,65,70,70,75,75,80,80,80,80,85,85,85,90,90,90,95,95,95,95,97,97,97,95,90];
+  const FY_HLT=[47,47,47,47,47,47,47,47,47,47,50,50,52,52,54,56,58,60,60,58,58,56,54,54,52,52,50,50,50,48,46,46,44,42,40,38,36,36,34,32,30,30,28,26,24,22,20,20,18,16,14];
+  const FY_ACH=[5,8,12,16,20,24,28,32,36,40,44,48,52,56,60,62,64,66,68,70,72,74,76,78,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,97,97,97,97,97,97,97,95,90];
+  const FY_HIT=[10,10,10,10,10,12,12,15,15,15,18,18,20,20,20,20,22,22,22,20,20,18,18,16,16,14,14,12,12,10,10,10,10,10,8,8,8,8,6,6,6,6,5,5,5,5,4,4,3,3,3];
+  for(let i=0;i<51;i++){
+    const age=50+i,inc=FY_INC[i],exp=FY_EXP[i];
+    s1rows.push([i+1,age,inc,inc,0,0,exp,exp,0,0,inc-exp,
+      FY_AST[i],FY_AST[i],0,0,
+      age<60?60:age<67?40:0,FY_WNT[i],FY_HLT[i],FY_HLT[i],FY_HLT[i],
+      FY_ACH[i],i*2,FY_HIT[i],Math.min(100,20+i),3]);
+  }
+  const ws1=XLSX.utils.aoa_to_sheet(s1rows);
+  ws1['!cols']=[{wch:5},{wch:6},...h1.slice(2).map(()=>({wch:12}))];
+  XLSX.utils.book_append_sheet(WB,ws1,'シート1（年次）');
+
+  /* ── 使い方ガイド ── */
+  const guideData=[
+    ['HAMA — Happy Asset Mapping Adviser  使い方ガイド'],[''],
+    ['■ ファイル構成'],
+    ['  シート1（年次）: 50〜100歳の長期ライフプランを年単位で管理'],
+    ['  シート2: 直近の月次データ（HAMAが読み込む主データ）'],[''],
+    ['■ シート2 入力のポイント'],
+    ['  黄色背景セル（収入小計・支出合計・現金残高・資産合計 等）がHAMAの読込対象です'],
+    ['  各明細行に毎月の実績値を直接入力してください'],
+    ['  行1（年）・行2（月）の数値はHAMAが月ラベルに使用します。変更しないでください'],
+    ['  健康・精神・体力・睡眠スコアは 0〜100 で入力してください'],[''],
+    ['■ HAMAへのアップロード'],
+    ['  1. HAMA Webアプリ（http://diamond-town.com:3000/）を開く'],
+    ['  2. 右上「📂 Excelをアップロード」をクリック'],
+    ['  3. このファイルを選択 → グラフ・マトリックスが即時更新'],[''],
+    ['■ 読み込み行の対応（シート2）'],
+    ['  row 12 → 収入合計'],['  row 29 → 支出合計'],['  row 31 → 収支合計'],
+    ['  row 40 → 現金残高'],['  row 42 → 資産合計'],['  row 45 → 仕事%'],
+    ['  row 47 → やりたいこと%'],['  row 53 → 健康平均'],
+    ['  row 61 → 達成数'],['  row 62 → 達成率'],[''],
+    ['■ お問い合わせ: http://diamond-town.com:3000/'],
+  ];
+  const wsG=XLSX.utils.aoa_to_sheet(guideData);
+  wsG['!cols']=[{wch:80}];
+  XLSX.utils.book_append_sheet(WB,wsG,'使い方ガイド');
+
+  XLSX.writeFile(WB,'HAMA_template.xlsx');
+}
+
+function initFutureSlider(){
+  const sl=document.getElementById('future-range');
+  sl.max=FUTURE_YEARS_LABEL.length-1;sl.value=0;
+  syncFutureUI();
+}
+
+/* ══════════════════════════════════
+   RENDER: COMBO CHART
+   ══════════════════════════════════ */
+function renderCombo(){
+  const idxA=curIdx,idxB=cmpIdx;
+  const shortLabels=MONTHS.map(m=>m.replace(/^\d{4}\//,''));
+  const datasets=SERIES.filter(s=>s.vis).map(s=>({
+    label:s.label,data:R[s.key],type:s.type,
+    borderColor:s.color,backgroundColor:s.type==='bar'?s.color+'40':undefined,
+    borderDash:s.dash||[],borderWidth:s.type==='line'?2:undefined,
+    pointRadius:0,fill:false,yAxisID:s.yAxis,order:s.type==='bar'?2:1,
+  }));
+  const legEl=document.getElementById('combo-leg');legEl.innerHTML='';
+  SERIES.filter(s=>s.vis).forEach(s=>{legEl.innerHTML+=`<span class="li"><span class="ld" style="background:${s.color}"></span>${s.label}</span>`;});
+  mkChart('combo-chart',{
+    data:{labels:shortLabels,datasets},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:false},
+        annot:{annotations:{
+          lineA:{type:'line',xMin:idxA,xMax:idxA,borderColor:'#2a4b8b',borderWidth:2,
+            label:{content:MONTHS[idxA],display:true,position:'start',backgroundColor:'#2a4b8b',color:'#fff',font:{size:9}}},
+          ...(cmpOn&&idxB!==idxA?{lineB:{type:'line',xMin:idxB,xMax:idxB,borderColor:'#1e7a4a',borderWidth:2,borderDash:[5,3],
+            label:{content:MONTHS[idxB],display:true,position:'end',backgroundColor:'#1e7a4a',color:'#fff',font:{size:9}}}}:{}),
+          zero:{type:'line',yMin:0,yMax:0,yScaleID:'yM',borderColor:'rgba(0,0,0,0.25)',borderWidth:1},
+        }},
+        tooltip:{callbacks:{label:ctx=>{
+          const s=SERIES.find(s=>s.label===ctx.dataset.label);if(!s)return'';
+          const v=ctx.parsed.y;
+          if(s.yAxis==='yM'||s.yAxis==='yA')return` ${s.label}: ${fmtM(v)}`;
+          return` ${s.label}: ${Math.round(v*10)/10}`;
+        }}},
+      },
+      scales:{
+        x:{ticks:{color:tc,font:{size:10,family:'Space Mono'},maxRotation:0},grid:{color:gc}},
+        yM:{position:'left',ticks:{color:tc,font:{size:9,family:'Space Mono'},callback:v=>v===0?'¥0':(v<0?'-':'')+'¥'+(Math.abs(v)/10000).toFixed(0)+'万'},grid:{color:gc},title:{display:true,text:'収入・収支・現金',color:tc,font:{size:9}}},
+        yA:{position:'right',ticks:{color:'#5b3a8a',font:{size:9},callback:v=>'¥'+(v/10000).toFixed(0)+'万'},grid:{display:false},title:{display:true,text:'資産',color:'#5b3a8a',font:{size:9}}},
+        yP:{position:'right',ticks:{color:'#1e6b6b',font:{size:9},callback:v=>v+''},grid:{display:false},offset:true,title:{display:true,text:'スコア/割合',color:'#1e6b6b',font:{size:9}}},
+      }
+    }
+  });
+}
+
+/* ══════════════════════════════════
+   RENDER: SPIDER
+   ══════════════════════════════════ */
+function renderSpider(){
+  const idxA=curIdx,idxB=cmpIdx;
+  const scA=scores(idxA),scB=scores(idxB);
+  const legEl=document.getElementById('spider-leg');
+  legEl.innerHTML=`<span class="li"><span class="ld" style="background:#2a4b8b"></span>${MONTHS[idxA]}</span>`
+    +(cmpOn?`<span class="li"><span class="ld" style="background:#1e7a4a"></span>${MONTHS[idxB]}</span>`:'');
+  const datasets=[{label:MONTHS[idxA],data:scA,backgroundColor:'rgba(42,75,139,0.2)',borderColor:'#2a4b8b',pointBackgroundColor:'#2a4b8b',pointRadius:4,borderWidth:2}];
+  if(cmpOn)datasets.push({label:MONTHS[idxB],data:scB,backgroundColor:'rgba(30,122,74,0.15)',borderColor:'#1e7a4a',pointBackgroundColor:'#1e7a4a',pointRadius:4,borderWidth:2,borderDash:[5,3]});
+  mkChart('spider-chart',{type:'radar',data:{labels:AXES.map(a=>a.label),datasets},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},
+      tooltip:{callbacks:{label:ctx=>{
+        const i=ctx.dataIndex,di=ctx.datasetIndex,idx=di===0?curIdx:cmpIdx,ax=AXES[i];
+        const rawVal=R[ax.key][idx];
+        const pt=ax.toScore(rawVal);
+        return[` 実数値: ${ax.fmt(rawVal)}`,` スコア: ${pt}pt  (${ax.note})`];
+      }}}},
+      scales:{r:{min:0,max:100,
+        ticks:{display:true,stepSize:25,color:'#aaa',font:{size:9},
+          callback:v=>v===0?'0':v===25?'25':v===50?'50':v===75?'75':'100'},
+        grid:{color:'rgba(0,0,0,0.08)'},
+        pointLabels:{font:{size:11,family:'Noto Sans JP'},color:tc}}}}
+  });
+  const kpiEl=document.getElementById('kpi-grid');kpiEl.innerHTML='';
+  AXES.forEach((ax,i)=>{
+    const va=R[ax.key][idxA];
+    const ptA=scores(idxA)[i];
+    const diff=cmpOn?scores(idxB)[i]-ptA:null;
+    const dh=diff!==null?`<div class="kpi-d ${diff>0?'up':diff<0?'dn':'nc'}">${diff>0?'+':''}${diff}pt</div>`:'';
+    kpiEl.innerHTML+=`<div class="kpi"><div class="kpi-l">${ax.label}</div><div class="kpi-v">${ax.fmt(va)}</div><div class="kpi-d nc">${ptA}pt / 100</div>${dh}</div>`;
+  });
+}
+
+/* ══════════════════════════════════
+   RENDER: MATRIX (色なし)
+   ══════════════════════════════════ */
+const MROWS=[
+  {group:'収入・資産',id:'inc',  label:'収入合計', arr:()=>R.inc,     fmt:fmtM},
+  {group:'収入・資産',id:'bal',  label:'収支差額', arr:()=>R.bal,     fmt:fmtM},
+  {group:'収入・資産',id:'cash', label:'現金残高', arr:()=>R.cash,    fmt:fmtM},
+  {group:'収入・資産',id:'asset',label:'資産合計', arr:()=>R.asset,   fmt:fmtM},
+  {group:'時間',      id:'work', label:'仕事%',    arr:()=>R.work,    fmt:v=>v+'%'},
+  {group:'時間',      id:'wantT',label:'自由時間%',arr:()=>R.wantT,   fmt:v=>v+'%'},
+  {group:'健康',      id:'avg_h',label:'健康平均', arr:()=>R.avg_h,   fmt:v=>(+v).toFixed(1)+'pt'},
+  {group:'健康',      id:'ment', label:'精神',     arr:()=>R.mental,  fmt:v=>v+'pt'},
+  {group:'健康',      id:'stam', label:'体力',     arr:()=>R.stamina, fmt:v=>v+'pt'},
+  {group:'やりたいこと',id:'ach',label:'達成率',   arr:()=>R.ach,     fmt:v=>v+'%'},
+  {group:'人間関係',  id:'hito', label:'ヒト資産', arr:()=>R.hito,    fmt:v=>v+'%'},
+];
+function buildMatrix(){
+  const thead=document.getElementById('matrix-head'),tbody=document.getElementById('matrix-body');
+  thead.innerHTML='';tbody.innerHTML='';
+  const trh=document.createElement('tr');
+  const th0=document.createElement('th');th0.className='row-hdr';th0.textContent='項目';trh.appendChild(th0);
+  MONTHS.forEach(m=>{const th=document.createElement('th');th.textContent=m.replace(/^\d{4}\//,'');th.title=m;trh.appendChild(th);});
+  thead.appendChild(trh);
+  let lastGrp=null;
+  MROWS.forEach(r=>{
+    const arr=r.arr();
+    if(r.group!==lastGrp){
+      const trg=document.createElement('tr');trg.className='sec-row';
+      const td=document.createElement('td');td.colSpan=MONTHS.length+1;td.textContent=r.group;
+      trg.appendChild(td);tbody.appendChild(trg);lastGrp=r.group;
+    }
+    const tr=document.createElement('tr');
+    const tdh=document.createElement('td');tdh.className='row-hdr';tdh.textContent=r.label;tr.appendChild(tdh);
+    arr.forEach(v=>{
+      const td=document.createElement('td');
+      const isNeg=typeof v==='number'&&v<0;
+      td.style.color=isNeg?'#c0392b':'inherit';
+      td.textContent=r.fmt(v);
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+}
+
+/* ══════════════════════════════════
+   RENDER: FUTURE (年次) — 月次と同じ系列
+   ══════════════════════════════════ */
+// 月次 SERIES と完全一致した系列定義
+const FUTURE_SERIES=[
+  {id:'f-inc',  label:'収入',    key:'inc',    color:'#2a4b8b',type:'bar', yAxis:'yM',vis:true},
+  {id:'f-bal',  label:'収支差額',key:'bal',    color:'#1e7a4a',type:'line',yAxis:'yM',vis:true, dash:[6,3]},
+  {id:'f-cash', label:'現金残高',key:'cash',   color:'#b8902a',type:'line',yAxis:'yM',vis:true, dash:[3,2]},
+  {id:'f-asset',label:'資産',    key:'asset',  color:'#5b3a8a',type:'line',yAxis:'yA',vis:true},
+  {id:'f-wantT',label:'時間自由',key:'wantT',  color:'#c0392b',type:'line',yAxis:'yP',vis:true},
+  {id:'f-avg_h',label:'健康',    key:'avg_h',  color:'#1e6b6b',type:'line',yAxis:'yP',vis:true},
+  {id:'f-ach',  label:'達成率',  key:'ach',    color:'#6b3a9a',type:'line',yAxis:'yP',vis:true},
+  {id:'f-hito', label:'人間関係',key:'hito',   color:'#1e6b50',type:'line',yAxis:'yP',vis:false},
+  {id:'f-exp',  label:'支出',    key:'exp',    color:'#e74c3c',type:'bar', yAxis:'yM',vis:false},
+  {id:'f-work', label:'仕事時間', key:'work',   color:'#6366F1',type:'line',yAxis:'yP',vis:false},
+  {id:'f-stam', label:'体力',    key:'stamina',color:'#e67e22',type:'line',yAxis:'yP',vis:false},
+  {id:'f-ment', label:'精神',    key:'mental', color:'#8e44ad',type:'line',yAxis:'yP',vis:false},
+  {id:'f-sleep',label:'睡眠',    key:'sleep',  color:'#0891b2',type:'line',yAxis:'yP',vis:false},
+];
+function initFutureSeriesBtns(){
+  const wrap=document.getElementById('future-series-btns');
+  if(!wrap||wrap.childElementCount>0)return;
+  FUTURE_SERIES.forEach(s=>{
+    const b=document.createElement('button');
+    b.className='sbtn'+(s.vis?' on':'');b.textContent=s.label;
+    if(s.vis)b.style.background=s.color;
+    b.onclick=()=>{s.vis=!s.vis;b.classList.toggle('on',s.vis);b.style.background=s.vis?s.color:'';renderFuture();};
+    wrap.appendChild(b);
+  });
+}
+function getFscaleInc(){
+  // 入力値は万円単位 → 円換算して返す
+  const v=parseFloat(document.getElementById('fscale-inc')?.value);
+  return isNaN(v)||v<=0?null:Math.round(v*10000);
+}
+function getFscaleAsset(){
+  const v=parseFloat(document.getElementById('fscale-asset')?.value);
+  return isNaN(v)||v<=0?null:Math.round(v*10000);
+}
+function renderFuture(){
+  // スケールプレビュー更新
+  const prev=document.getElementById('fscale-preview');
+  if(prev){
+    const fi=getFscaleInc(),fa=getFscaleAsset();
+    const parts=[];
+    if(fi) parts.push(`収入・収支軸: ${(fi/10000).toLocaleString()}万円を上限に固定`);
+    if(fa) parts.push(`資産軸: ${(fa/10000).toLocaleString()}万円を上限に固定`);
+    prev.textContent=parts.length?parts.join('  ／  '):'（自動スケール）';
+  }
+  initFutureSeriesBtns();
+  const idx=futureIdx;
+  const datasets=FUTURE_SERIES.filter(s=>s.vis).map(s=>({
+    label:s.label,data:FUTURE_R[s.key],type:s.type,
+    borderColor:s.color,backgroundColor:s.type==='bar'?s.color+'40':undefined,
+    borderDash:s.dash||[],borderWidth:s.type==='line'?2:undefined,
+    pointRadius:0,fill:false,yAxisID:s.yAxis,order:s.type==='bar'?2:1,tension:0.3,
+  }));
+  const legEl=document.getElementById('future-leg');legEl.innerHTML='';
+  FUTURE_SERIES.filter(s=>s.vis).forEach(s=>{
+    legEl.innerHTML+=`<span class="li"><span class="ld" style="background:${s.color}"></span>${s.label}</span>`;
+  });
+  mkChart('future-chart',{
+    data:{labels:FUTURE_YEARS_LABEL,datasets},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:false},
+        annot:{annotations:{
+          curLine:{type:'line',xMin:idx,xMax:idx,borderColor:'#b8902a',borderWidth:2,
+            label:{content:FUTURE_YEARS_LABEL[idx],display:true,position:'start',backgroundColor:'#b8902a',color:'#fff',font:{size:9}}},
+          zero:{type:'line',yMin:0,yMax:0,yScaleID:'yM',borderColor:'rgba(0,0,0,0.3)',borderWidth:1},
+        }},
+        tooltip:{callbacks:{label:ctx=>{
+          const v=ctx.parsed.y;
+          const s=FUTURE_SERIES.find(s=>s.label===ctx.dataset.label);if(!s)return'';
+          if(s.yAxis==='yM'||s.yAxis==='yA')return` ${s.label}: ${fmtM(v)}`;
+          return` ${s.label}: ${Math.round(v*10)/10}`;
+        }}},
+      },
+      scales:(()=>{
+        const tickFmtM=v=>{if(v===0)return '0';const m=Math.round(Math.abs(v)/10000);return (v<0?'-':'')+m.toLocaleString();};
+        // 入力値は「万円」単位 → 円に変換して適用
+        const fi=getFscaleInc(), fa=getFscaleAsset();
+        const yM={position:'left',
+          ticks:{color:tc,font:{size:9,family:'Space Mono'},callback:tickFmtM},
+          grid:{color:gc},
+          title:{display:true,text:'収入・収支・現金（万円）',color:tc,font:{size:9}}};
+        if(fi!==null){yM.max=fi; yM.min=-Math.round(fi*0.15);}
+        const yA={position:'right',
+          ticks:{color:'#5b3a8a',font:{size:9},callback:tickFmtM},
+          grid:{display:false},
+          title:{display:true,text:'資産（万円）',color:'#5b3a8a',font:{size:9}}};
+        if(fa!==null){yA.max=fa; yA.min=-Math.round(fa*0.15);}
+        return{
+          x:{ticks:{color:tc,font:{size:9,family:'Space Mono'},maxRotation:45,maxTicksLimit:20},grid:{color:gc}},
+          yM, yA,
+          yP:{position:'right',ticks:{color:'#1e6b6b',font:{size:9},callback:v=>v+''},
+            grid:{display:false},offset:true,title:{display:true,text:'スコア/割合',color:'#1e6b6b',font:{size:9}}},
+        };
+      })()
+    }
+  });
+  // KPI — 月次と同じ順・同じ項目
+  const d=idx,fr=FUTURE_R;
+  const kpiEl=document.getElementById('future-kpi');
+  kpiEl.innerHTML=[
+    {l:'収入',     v:fmtM(fr.inc[d]),    neg:fr.inc[d]<0},
+    {l:'支出',     v:fmtM(fr.exp[d]),    neg:false},
+    {l:'収支差額', v:fmtM(fr.bal[d]),    neg:fr.bal[d]<0},
+    {l:'現金残高', v:fmtM(fr.cash[d]),   neg:fr.cash[d]<0},
+    {l:'資産合計', v:fmtM(fr.asset[d]),  neg:fr.asset[d]<0},
+    {l:'仕事時間', v:fr.work[d]+'%',     neg:false},
+    {l:'時間自由%',v:fr.wantT[d]+'%',    neg:false},
+    {l:'健康平均', v:fr.avg_h[d]+'pt',   neg:false},
+    {l:'体力',     v:fr.stamina[d]+'pt', neg:false},
+    {l:'精神',     v:fr.mental[d]+'pt',  neg:false},
+    {l:'睡眠',     v:fr.sleep[d]+'pt',   neg:false},
+    {l:'達成率',   v:fr.ach[d]+'%',      neg:false},
+    {l:'人間関係', v:fr.hito[d]+'%',     neg:false},
+  ].map(k=>`<div class="kpi"><div class="kpi-l">${k.l}</div><div class="kpi-v ${k.neg?'dn':''}">${k.v}</div></div>`).join('');
+}
+/* ══════════════════════════════════
+   SIMULATOR
+   ══════════════════════════════════ */
+function toggleSim(){
+  document.getElementById('sim-body').classList.toggle('open');
+  document.getElementById('sim-icon').classList.toggle('open');
+}
+function runSim(){
+  const g=id=>+(document.getElementById(id).value)||0;
+  const mInc=g('s-salary')+g('s-side')+g('s-invest')+(g('s-bonus')/12);
+  const mExp=g('s-rent')+g('s-food')+g('s-trans')+g('s-social')+g('s-tuition')+g('s-loan')+(g('s-event')/12);
+  const mBal=mInc-mExp;
+  const months=Math.min(120,Math.max(12,g('s-months')));
+  let cash=R.cash[R.cash.length-1];
+  const simLabels=[],simAsset=[];
+  let yr=2027,mo=12;
+  for(let i=0;i<months;i++){
+    mo++;if(mo>12){mo=1;yr++;}
+    simLabels.push(`${yr}/${String(mo).padStart(2,'0')}`);
+    cash+=mBal;simAsset.push(Math.round(cash+3000000));
+  }
+  const endA=simAsset[simAsset.length-1],startA=R.asset[R.asset.length-1];
+  const be=simAsset.findIndex(v=>v<0);
+  document.getElementById('sim-kpi').innerHTML=`
+    <div class="kpi"><div class="kpi-l">月次収支（試算）</div><div class="kpi-v ${mBal>=0?'up':'dn'}">${fmtM(mBal)}/月</div></div>
+    <div class="kpi"><div class="kpi-l">${months}ヶ月後 資産</div><div class="kpi-v">${fmtM(endA)}</div></div>
+    <div class="kpi"><div class="kpi-l">現状比</div><div class="kpi-v ${endA>=startA?'up':'dn'}">${endA>=startA?'+':''}${fmtM(endA-startA)}</div></div>
+    <div class="kpi"><div class="kpi-l">資産枯渇</div><div class="kpi-v ${be<0?'up':'dn'}">${be<0?'なし':be+1+'ヶ月後'}</div></div>
+  `;
+  mkChart('sim-chart',{type:'line',data:{labels:[...MONTHS,...simLabels],datasets:[
+    {label:'実績',data:[...R.asset,...new Array(months).fill(null)],borderColor:'#2a4b8b',tension:0.3,pointRadius:0,spanGaps:false},
+    {label:'シミュレーション',data:[...new Array(MONTHS.length-1).fill(null),R.asset[R.asset.length-1],...simAsset],borderColor:'#1e7a4a',tension:0.3,pointRadius:0,borderDash:[5,3],spanGaps:false},
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+    scales:{x:{ticks:{color:tc,font:{size:9,family:'Space Mono'},maxRotation:45,maxTicksLimit:16},grid:{color:gc}},
+      y:{ticks:{color:tc,font:{size:9},callback:v=>fmtM(v)},grid:{color:gc}}}}
+  });
+  document.getElementById('sim-result').style.display='block';
+}
+function resetSim(){
+  const defs={'s-salary':370000,'s-bonus':2000000,'s-side':0,'s-invest':99000,'s-rent':200000,'s-food':50000,'s-trans':15000,'s-social':50000,'s-tuition':40000,'s-loan':25000,'s-event':300000,'s-months':36};
+  Object.entries(defs).forEach(([k,v])=>{const el=document.getElementById(k);if(el)el.value=v;});
+  document.getElementById('sim-result').style.display='none';
+}
+
+/* ══════════════════════════════════
+   EXCEL UPLOAD
+   ══════════════════════════════════ */
+document.getElementById('file-input').addEventListener('change',function(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=function(ev){
+    try{
+      const wb=XLSX.read(ev.target.result,{type:'array'});
+      /* シート2を優先、なければ2枚目 */
+      const sheetName=wb.SheetNames.includes('シート2')?'シート2':wb.SheetNames[1]||wb.SheetNames[0];
+      const ws=wb.Sheets[sheetName];
+      const raw=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+
+      /* 年・月行を探す（行0か行1に年が入っている想定） */
+      const yearRow=raw[0]||[];const monthRow=raw[1]||[];
+      const newMonths=[];let curYear=null;
+      for(let c=4;c<yearRow.length;c++){
+        if(yearRow[c]!==''&&yearRow[c]!=null)curYear=+yearRow[c];
+        if(monthRow[c]!==''&&monthRow[c]!=null&&curYear){
+          newMonths.push(`${curYear}/${String(+monthRow[c]).padStart(2,'0')}`);
+        }
+      }
+      if(newMonths.length===0){alert('月ラベルが読み取れませんでした。シート2の形式を確認してください。');return;}
+
+      /* データ行マッピング（元ファイルの行番号に対応） */
+      function rowArr(rowIdx){
+        return newMonths.map((_,ci)=>{const v=raw[rowIdx]?.[4+ci];return(v===''||v==null)?0:+v;});
+      }
+      MONTHS=[...newMonths];
+      R.inc    =rowArr(12);
+      R.exp    =rowArr(29);
+      R.bal    =R.inc.map((v,i)=>v-R.exp[i]);
+      R.cash   =rowArr(40);
+      R.asset  =rowArr(42);
+      R.work   =rowArr(45);
+      R.wantT  =rowArr(47);
+      R.avg_h  =rowArr(53);
+      R.ach    =rowArr(62);
+      R.hito   =rowArr(61);
+      R.mental =rowArr(50);
+      R.stamina=rowArr(51);
+      R.sleep  =rowArr(52);
+      curIdx=0;cmpIdx=Math.max(0,newMonths.length-1);
+      document.getElementById('data-badge').textContent=`${sheetName} · ${newMonths[0]}〜${newMonths[newMonths.length-1]}`;
+      document.getElementById('data-badge').style.background='#1e7a4a';
+      initAll();
+    }catch(err){alert('読み込みエラー: '+err.message);}
+  };
+  reader.readAsArrayBuffer(file);
+  e.target.value='';
+});
+
+/* ══════════════════════════════════
+   INIT
+   ══════════════════════════════════ */
+function renderAll(){renderCombo();renderSpider();}
+function initAll(){
+  updateMonthLabels();
+  buildMatrix();
+  renderAll();
+  renderFuture();
+}
+initFutureSlider();
+initAll();
+// スケールプレビュー初期表示
+updateScale();
+</script>
+</body>
+</html>
