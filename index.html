@@ -204,6 +204,13 @@ tr.sec-row td{background:var(--paper3)!important;font-family:var(--mono);font-si
     </svg>
   </div>
   <div class="header-right">
+    <div style="display:flex;align-items:center;gap:6px;background:var(--paper2);border:1px solid var(--border);border-radius:20px;padding:5px 12px">
+      <span style="font-family:var(--mono);font-size:.6rem;color:var(--muted);letter-spacing:.04em;white-space:nowrap">🎂 生年</span>
+      <input id="birth-year-input" type="number" value="1971" min="1930" max="2010" step="1"
+        style="width:60px;font-family:var(--mono);font-size:.82rem;font-weight:700;color:var(--gold-dk);border:none;background:transparent;text-align:center;outline:none"
+        oninput="updateBirthYear()">
+      <span style="font-family:var(--mono);font-size:.6rem;color:var(--muted);white-space:nowrap">年生まれ</span>
+    </div>
     <span class="header-badge" id="data-badge">サンプルデータ</span>
     <button class="upload-btn" onclick="downloadExcel()" style="border-color:var(--gold);color:var(--gold)">⬇ 雛形ダウンロード</button>
     <div class="upload-btn-wrap">
@@ -464,6 +471,19 @@ let curIdx = 0;
 let cmpIdx = MONTHS.length - 1;
 let cmpOn  = true;
 let futureIdx = 0;
+let BIRTH_YEAR = 1971;
+
+function getAge(yearStr){
+  return parseInt(yearStr) - BIRTH_YEAR;
+}
+function updateBirthYear(){
+  const v = parseInt(document.getElementById('birth-year-input')?.value);
+  if(!isNaN(v) && v > 1900 && v < 2010){
+    BIRTH_YEAR = v;
+    renderAll();
+    renderFuture();
+  }
+}
 
 /* ══════════════════════════════════
    AXES / SERIES
@@ -624,123 +644,204 @@ function syncFutureUI(){
    EXCEL DOWNLOAD (SheetJS)
    ══════════════════════════════════════════ */
 function downloadExcel(){
-  const WB=XLSX.utils.book_new();
+  try{
+    const WB = XLSX.utils.book_new();
+    const NM = MONTHS.length;
 
-  /* ── シート2（月次）── */
-  const MONTHS_LABEL=MONTHS.map(m=>{const[y,mo]=m.split('/');return{y:+y,mo:+mo};});
+    // 月ヘッダー生成
+    const moHeaders = MONTHS.map((m,i)=>{
+      const[y,mo]=m.split('/');
+      return i===0 ? `${y}年\n${+mo}月` : `${+mo}月`;
+    });
 
-  // ヘッダー行（行1:年, 行2:月）
-  const aoa=[];
-  // 行0: 年行
-  const yearRow=['行','カテゴリ','項目','単位'];
-  let prevY=null;
-  MONTHS_LABEL.forEach(({y})=>{yearRow.push(y!==prevY?y:'');prevY=y;});
-  aoa.push(yearRow);
-  // 行1: 月行
-  const moRow=['','','',''];
-  MONTHS_LABEL.forEach(({mo})=>moRow.push(mo));
-  aoa.push(moRow);
+    // 安全なデータ取得
+    const g=(key,i)=>{ const a=R[key]; return(a&&a[i]!==undefined)?a[i]:0; };
 
-  const ROWS2=[
-    [0,'収入','手取給与','円',null],[1,'収入','賞与','円',null],[2,'収入','副業収入','円',null],
-    [3,'収入','不動産収入','円',null],[4,'収入','投資収入','円',null],[5,'収入','年金','円',null],
-    [6,'収入','その他収入','円',null],[7,'収入','BittradeX運用益','円',null],
-    [8,'収入','','','',],[9,'収入','','','',],[10,'収入','','','',],[11,'収入','','','',],
-    [12,'収入','収入小計','円','inc'],
-    [13,'支出','','','',],[14,'支出','','','',],
-    [15,'支出','家賃','円',null],[16,'支出','水道光熱','円',null],[17,'支出','通信費','円',null],
-    [18,'支出','食費','円',null],[19,'支出','交通費','円',null],[20,'支出','学費','円',null],
-    [21,'支出','交際費','円',null],[22,'支出','ローン','円',null],
-    [23,'支出','','','',],[24,'支出','','','',],
-    [25,'支出','投資(BittradeX)','円',null],[26,'支出','','','',],
-    [27,'支出','イベント','円',null],[28,'支出','','','',],
-    [29,'支出','支出合計','円','exp'],
-    [30,'収支','','','',],[31,'収支','収支合計','円','bal'],
-    [32,'資産','','','',],[33,'資産','','','',],[34,'資産','','','',],[35,'資産','','','',],
-    [36,'資産','','','',],[37,'資産','','','',],[38,'資産','','','',],[39,'資産','','','',],
-    [40,'資産','現金残高','円','cash'],[41,'資産','','','',],
-    [42,'資産','資産合計','円','asset'],
-    [43,'時間','','','',],[44,'時間','','','',],
-    [45,'時間','仕事%','%','work'],[46,'時間','生活%','%',null],[47,'時間','やりたいこと%','%','wantT'],
-    [48,'健康','','','',],
-    [49,'健康','健康','pt',null],[50,'健康','精神','pt','mental'],
-    [51,'健康','体力','pt','stamina'],[52,'健康','睡眠','pt','sleep'],
-    [53,'健康','健康平均','pt','avg_h'],
-    [54,'やりたいこと','','','',],[55,'やりたいこと','','','',],[56,'やりたいこと','','','',],
-    [57,'やりたいこと','','','',],[58,'やりたいこと','','','',],[59,'やりたいこと','','','',],[60,'やりたいこと','','','',],
-    [61,'やりたいこと','達成数','件','hito'],
-    [62,'やりたいこと','達成率','%','ach'],
-  ];
-  const keyMap={
-    inc:R.inc,exp:R.exp,bal:R.bal,cash:R.cash,asset:R.asset,
-    work:R.work,life:R.life||[],wantT:R.wantT,avg_h:R.avg_h,
-    ach:R.ach,hito:R.hito,mental:R.mental,stamina:R.stamina,sleep:R.sleep,
-  };
-  ROWS2.forEach(([ridx,cat,label,unit,key])=>{
-    const row=[ridx,cat,label,unit];
-    for(let ci=0;ci<MONTHS.length;ci++){
-      row.push(key&&keyMap[key]?keyMap[key][ci]:'');
-    }
-    aoa.push(row);
-  });
+    // 収支計算
+    const incTotals = MONTHS.map((_,i)=>
+      g('inc',i)||( g('salary',i)+g('bonus',i)+g('side',i)+g('pension',i)+g('other_i',i) ));
+    const expTotals = MONTHS.map((_,i)=>
+      g('exp',i)||( g('rent',i)+g('utility',i)+g('comm',i)+g('insurance',i)+g('loan',i)+
+                    g('food',i)+g('transport',i)+g('edu',i)+g('social',i)+g('medical',i)+g('other_e',i) ));
+    const balTotals = MONTHS.map((_,i)=> g('bal',i)||(incTotals[i]-expTotals[i]));
+    const assetTotals = MONTHS.map((_,i)=> g('asset',i)||(g('cash',i)+g('invest',i)));
+    const avgH = MONTHS.map((_,i)=>
+      g('avg_h',i)||Math.round((g('stamina',i)+g('mental',i)+g('sleep',i))/3));
 
-  const ws2=XLSX.utils.aoa_to_sheet(aoa);
-  ws2['!cols']=[{wch:5},{wch:13},{wch:15},{wch:6},...MONTHS.map(()=>({wch:10}))];
-  XLSX.utils.book_append_sheet(WB,ws2,'シート2');
+    // 列ヘルパー (C=3列目 → col index 2)
+    const COL = ['B','C','D','E','F','G','H','I','J']; // B=項目, C〜H=月, I=単位, J=メモ
 
-  /* ── シート1（年次）── */
-  const h1=['No.','年齢','収入合計','給与収入','年金収入','その他収入',
-            '支出合計','生活費','医療費','その他支出','収支差額',
-            '資産合計','現金','不動産','金融資産',
-            '仕事%','自由%','健康スコア','体力','精神',
-            '達成率','達成件数','ヒト資産率','知合い','信用/信頼'];
-  const s1rows=[h1];
-  const FY_INC=[8000000,8000000,8000000,8000000,8000000,8000000,8000000,8000000,8000000,8000000,6350000,6350000,6350000,6350000,6350000,4350000,4350000,4350000,3350000,5150000,5150000,3150000,3150000,3150000,3150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000,2150000];
-  const FY_EXP=[7500000,7500000,7500000,7500000,7500000,8500000,7500000,7500000,7500000,7500000,6200000,6200000,6200000,6200000,6200000,4500000,4500000,4500000,3650000,4730000,4730000,3530000,3160000,3160000,3160000,4380000,4380000,4380000,4380000,4380000,4180000,4180000,4180000,4180000,4180000,3680000,3680000,3680000,3680000,3680000,3680000,3680000,3680000,3680000,3180000,3180000,3180000,3180000,3180000,3180000,3180000];
-  const FY_AST=[500000,1000000,1500000,2000000,2500000,2000000,2500000,3000000,3500000,4000000,21500000,21650000,21800000,21950000,22100000,21950000,21800000,21650000,21350000,21770000,22190000,21810000,21800000,21790000,21780000,19550000,17320000,15090000,12860000,10630000,8600000,6570000,4540000,2510000,480000,-1050000,-2580000,-4110000,-5640000,-7170000,-8700000,-10230000,-11760000,-13290000,-14820000,-15850000,-16880000,-17910000,-18940000,-19970000,-20000000];
-  const FY_WNT=[0,0,0,0,0,0,0,0,0,0,5,8,10,12,15,20,25,30,35,35,40,45,50,55,55,60,65,65,70,70,75,75,80,80,80,80,85,85,85,90,90,90,95,95,95,95,97,97,97,95,90];
-  const FY_HLT=[47,47,47,47,47,47,47,47,47,47,50,50,52,52,54,56,58,60,60,58,58,56,54,54,52,52,50,50,50,48,46,46,44,42,40,38,36,36,34,32,30,30,28,26,24,22,20,20,18,16,14];
-  const FY_ACH=[5,8,12,16,20,24,28,32,36,40,44,48,52,56,60,62,64,66,68,70,72,74,76,78,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,97,97,97,97,97,97,97,95,90];
-  const FY_HIT=[10,10,10,10,10,12,12,15,15,15,18,18,20,20,20,20,22,22,22,20,20,18,18,16,16,14,14,12,12,10,10,10,10,10,8,8,8,8,6,6,6,6,5,5,5,5,4,4,3,3,3];
-  for(let i=0;i<51;i++){
-    const age=50+i,inc=FY_INC[i],exp=FY_EXP[i];
-    s1rows.push([i+1,age,inc,inc,0,0,exp,exp,0,0,inc-exp,
-      FY_AST[i],FY_AST[i],0,0,
-      age<60?60:age<67?40:0,FY_WNT[i],FY_HLT[i],FY_HLT[i],FY_HLT[i],
-      FY_ACH[i],i*2,FY_HIT[i],Math.min(100,20+i),3]);
+    // ── 行データ組み立て ──
+    // 各行: [null, 項目, 月1, 月2, ..., 単位, メモ]
+    const row=(lbl,...cols)=>[null,lbl,...cols];
+    const dataRow=(lbl,key,unit,hint)=>
+      row(lbl,...MONTHS.map((_,i)=>g(key,i)),unit,hint);
+    const calcRow=(lbl,vals,unit,hint)=>
+      row(lbl,...vals,unit,hint);
+    const secRow=(lbl)=>[null,lbl,...Array(NM+2).fill(null)];
+    const blankRow=()=>[...Array(NM+4).fill(null)];
+
+    // aoa構築 (行番号はExcel行番号と一致)
+    const aoa=[];
+    // 行1: タイトル
+    aoa.push([null,'HAMA ライフプラン 月次入力シート',...Array(NM+2).fill(null)]);
+    // 行2: 説明
+    aoa.push([null,'🌸  オレンジ色のセルに毎月の金額や数値を入力してください。わからない項目は空白でもOKです。',...Array(NM+2).fill(null)]);
+    // 行3: 空白
+    aoa.push(blankRow());
+    // 行4: ヘッダー
+    aoa.push([null,'項　目',...moHeaders,'単位','メモ']);
+    // 行5: 収入セクション
+    aoa.push(secRow('💰  収入'));
+    // 行6〜10: 収入明細
+    aoa.push(dataRow('手取り給与',  'salary',   '円','会社からの毎月の手取り額'));
+    aoa.push(dataRow('賞与・ボーナス','bonus',  '円','その月に入った賞与を記入'));
+    aoa.push(dataRow('副業・フリー収入','side', '円','副業やフリーランス収入'));
+    aoa.push(dataRow('年金・給付金','pension',  '円','年金・児童手当など'));
+    aoa.push(dataRow('その他収入',  'other_i',  '円','売却益・贈与など'));
+    // 行11: 空白
+    aoa.push(blankRow());
+    // 行12: 支出固定セクション
+    aoa.push(secRow('💸  支出（固定費）'));
+    // 行13〜17: 支出固定明細
+    aoa.push(dataRow('家賃・住宅ローン','rent',  '円','毎月の家賃またはローン返済額'));
+    aoa.push(dataRow('光熱費・水道','utility',   '円','電気・ガス・水道の合計'));
+    aoa.push(dataRow('通信費',     'comm',       '円','携帯・インターネット代'));
+    aoa.push(dataRow('保険料',     'insurance',  '円','生命・医療・火災保険など'));
+    aoa.push(dataRow('ローン返済', 'loan',        '円','車・教育ローンなど'));
+    // 行18: 空白
+    aoa.push(blankRow());
+    // 行19: 支出変動セクション
+    aoa.push(secRow('🛒  支出（変動費）'));
+    // 行20〜25: 支出変動明細
+    aoa.push(dataRow('食費',        'food',       '円','スーパー・外食すべて含む'));
+    aoa.push(dataRow('交通費',      'transport',  '円','電車・バス・タクシー・ガソリン'));
+    aoa.push(dataRow('教育費',      'edu',        '円','学費・塾・習い事'));
+    aoa.push(dataRow('交際費・娯楽','social',     '円','飲食・旅行・趣味など'));
+    aoa.push(dataRow('医療費',      'medical',    '円','病院・薬局・サプリなど'));
+    aoa.push(dataRow('その他支出',  'other_e',    '円','上記以外の支出'));
+    // 行26: 空白
+    aoa.push(blankRow());
+    // 行27: 資産セクション
+    aoa.push(secRow('🏦  資産'));
+    // 行28〜30: 資産明細
+    aoa.push(dataRow('現金・預金残高','cash',     '円','銀行口座の合計残高（月末）'));
+    aoa.push(dataRow('投資・株式',   'invest',    '円','証券口座・投資信託の評価額'));
+    aoa.push(dataRow('その他資産',   'other_a',   '円','不動産・貴金属など'));
+    // 行31: 空白
+    aoa.push(blankRow());
+    // 行32: 時間セクション
+    aoa.push(secRow('⏰  時間の使い方（合計100になるように）'));
+    // 行33〜35: 時間明細
+    aoa.push(dataRow('仕事の時間',    'work',     '%','例: 週40時間→60と入力'));
+    aoa.push(dataRow('生活・家事時間','life',     '%','料理・育児・睡眠など'));
+    aoa.push(dataRow('自由・趣味時間','wantT',    '%','やりたいことに使う時間'));
+    // 行36: 空白
+    aoa.push(blankRow());
+    // 行37: 健康セクション
+    aoa.push(secRow('💪  健康（0〜100で自己評価）'));
+    // 行38〜40: 健康明細
+    aoa.push(dataRow('体力・体調',   'stamina',  'pt','今月の体調はどうでしたか？'));
+    aoa.push(dataRow('精神・気持ち', 'mental',   'pt','気持ちの充実度はどうでしたか？'));
+    aoa.push(dataRow('睡眠の質',     'sleep',    'pt','よく眠れましたか？'));
+    // 行41: 空白
+    aoa.push(blankRow());
+    // 行42: やりたいことセクション
+    aoa.push(secRow('🌸  やりたいこと・人間関係'));
+    // 行43〜44: やりたいこと明細
+    aoa.push(dataRow('やりたいこと達成率','ach', '%','今月やりたいことができた割合'));
+    aoa.push(dataRow('人とのつながり',   'hito', '%','家族・友人との交流度合い'));
+    // 行45: 空白
+    aoa.push(blankRow());
+    // 行46: 収支合計セクション
+    aoa.push(secRow('📊  収支合計（自動計算）'));
+    // 行47〜50: 収支合計
+    aoa.push(calcRow('収入合計',          incTotals,  '円','自動計算されます'));
+    aoa.push(calcRow('支出合計（固定）',  MONTHS.map((_,i)=>g('rent',i)+g('utility',i)+g('comm',i)+g('insurance',i)+g('loan',i)), '円','自動計算されます'));
+    aoa.push(calcRow('支出合計（変動）',  MONTHS.map((_,i)=>g('food',i)+g('transport',i)+g('edu',i)+g('social',i)+g('medical',i)+g('other_e',i)), '円','自動計算されます'));
+    aoa.push(calcRow('収支差額（＋が黒字）',balTotals,'円','自動計算されます'));
+    // 行51: 空白
+    aoa.push(blankRow());
+    aoa.push(blankRow());
+    // 行53: 注記
+    aoa.push([null,'※ このシートのデータはHAMAアプリで「Excelをアップロード」すると自動で読み込まれます',...Array(NM+2).fill(null)]);
+
+    const ws2 = XLSX.utils.aoa_to_sheet(aoa);
+    ws2['!cols']=[{wch:3},{wch:22},...Array(NM).fill({wch:10}),{wch:6},{wch:28}];
+    XLSX.utils.book_append_sheet(WB, ws2, '月次入力');
+
+    /* ══ 年次計画 ══ */
+    const YEARS=[
+      2028,2029,2030,2031,2032,2033, // 1年ごと
+      2034,2037,2040,2043,2046,2049,2052,2055,2058,2061  // 3年ごと
+    ];
+    const NY=YEARS.length; // 16
+    const DEF={
+      '年間収入（手取り）':[8000000,8000000,8000000,8000000,8000000,8000000, 6000000,6000000,4500000,4000000,3000000,2500000,2000000,2000000,2000000,2000000],
+      '年間支出（合計）':  [7500000,7500000,7500000,7500000,7500000,7500000, 6000000,6000000,5000000,4500000,4000000,3500000,3000000,3000000,3000000,3000000],
+      '資産合計':          [5000000,8000000,11000000,14000000,17000000,20000000, 22000000,20000000,18000000,15000000,12000000,9000000,6000000,4000000,2000000,500000],
+      '体力スコア':        [75,74,72,71,70,68, 65,62,58,54,50,46,42,38,34,30],
+      '自由時間の割合':    [10,12,15,18,20,25, 30,40,50,60,70,80,85,90,95,95],
+      'やりたいこと達成率':[20,25,30,36,42,50, 58,65,70,74,78,81,83,85,85,85],
+      '人とのつながり':    [15,16,18,19,20,20, 20,20,18,18,15,12,10,8,6,5],
+    };
+    const aoa1=[
+      [null,'HAMA 年次ライフプラン（2028年以降）',...Array(NY+1).fill(null)],
+      [null,'将来の見通しを大まかに入力してください。2028〜2033年は1年ごと、2034年以降は3年ごとです。',...Array(NY+1).fill(null)],
+      [null,'項　目','単位',...YEARS.map(y=>y<2034?`${y}年`:y===2034?`${y}年
+（3年ごと）`:`${y}年`),'メモ欄'],
+      [null,'💰 収入',...Array(NY+1).fill(null)],
+    ];
+    [['年間収入（手取り）','円'],['年間支出（合計）','円'],['資産合計','円']].forEach(([lbl,unit])=>{
+      aoa1.push([null,lbl,unit,...DEF[lbl].slice(0,NY),null]);
+    });
+    aoa1.push([null,...Array(NY+2).fill(null)]);
+    aoa1.push([null,'💪 健康・時間',...Array(NY+1).fill(null)]);
+    [['体力スコア','pt'],['自由時間の割合','%']].forEach(([lbl,unit])=>{
+      aoa1.push([null,lbl,unit,...DEF[lbl].slice(0,NY),null]);
+    });
+    aoa1.push([null,...Array(NY+2).fill(null)]);
+    aoa1.push([null,'🌸 やりたいこと',...Array(NY+1).fill(null)]);
+    [['やりたいこと達成率','%'],['人とのつながり','%']].forEach(([lbl,unit])=>{
+      aoa1.push([null,lbl,unit,...DEF[lbl].slice(0,NY),null]);
+    });
+    const ws1=XLSX.utils.aoa_to_sheet(aoa1);
+    ws1['!cols']=[{wch:3},{wch:22},{wch:6},...Array(NY).fill({wch:9}),{wch:16}];
+    XLSX.utils.book_append_sheet(WB, ws1, '年次計画（任意）');
+
+    /* ══ 使い方ガイド ══ */
+    const aoaG=[
+      ['HAMA テンプレート — 使い方ガイド'],[''],
+      ['STEP 1　「月次入力」シートを開く'],
+      ['　画面下のタブ「月次入力」をクリックしてください。'],[''],
+      ['STEP 2　オレンジ色のマスに数字を入力する'],
+      ['　オレンジ色のセルに毎月の金額・数値を入力してください。'],
+      ['　すでにサンプルの数字が入っているので、上から書き直してください。'],
+      ['　わからない項目は空白（0）のままでもOKです。'],[''],
+      ['STEP 3　収支合計を確認する'],
+      ['　下の方に「収支合計（自動計算）」欄があります。黒字なら「＋」、赤字なら「－」で表示されます。'],[''],
+      ['STEP 4　HAMAアプリにアップロードする'],
+      ['　① HAMAアプリ（hibeach1402hama.github.io/hama/）を開く'],
+      ['　② 右上の「📂 Excelをアップロード」ボタンをクリック'],
+      ['　③ このファイルを選択 → グラフが自動で更新されます！'],[''],
+      ['よくある質問'],
+      ['　Q. 金額がわからないときは？  →  だいたいの金額でOKです。'],
+      ['　Q. 健康スコアの目安は？  →  普通=50、好調=70〜、絶好調=90〜'],
+      ['　Q. 時間の%の合計が100にならない？  →  大まかな目安で入力してください。'],
+      ['　Q. 来月分も入力したい？  →  新しいファイルにコピーして使ってください。'],
+    ];
+    const wsG=XLSX.utils.aoa_to_sheet(aoaG);
+    wsG['!cols']=[{wch:80}];
+    XLSX.utils.book_append_sheet(WB, wsG, '使い方ガイド');
+
+    XLSX.writeFile(WB,'HAMA_template.xlsx');
+
+  }catch(e){
+    alert('ダウンロードエラー: '+e.message);
+    console.error(e);
   }
-  const ws1=XLSX.utils.aoa_to_sheet(s1rows);
-  ws1['!cols']=[{wch:5},{wch:6},...h1.slice(2).map(()=>({wch:12}))];
-  XLSX.utils.book_append_sheet(WB,ws1,'シート1（年次）');
-
-  /* ── 使い方ガイド ── */
-  const guideData=[
-    ['HAMA — Happy Asset Mapping Adviser  使い方ガイド'],[''],
-    ['■ ファイル構成'],
-    ['  シート1（年次）: 50〜100歳の長期ライフプランを年単位で管理'],
-    ['  シート2: 直近の月次データ（HAMAが読み込む主データ）'],[''],
-    ['■ シート2 入力のポイント'],
-    ['  黄色背景セル（収入小計・支出合計・現金残高・資産合計 等）がHAMAの読込対象です'],
-    ['  各明細行に毎月の実績値を直接入力してください'],
-    ['  行1（年）・行2（月）の数値はHAMAが月ラベルに使用します。変更しないでください'],
-    ['  健康・精神・体力・睡眠スコアは 0〜100 で入力してください'],[''],
-    ['■ HAMAへのアップロード'],
-    ['  1. HAMA Webアプリ（http://diamond-town.com:3000/）を開く'],
-    ['  2. 右上「📂 Excelをアップロード」をクリック'],
-    ['  3. このファイルを選択 → グラフ・マトリックスが即時更新'],[''],
-    ['■ 読み込み行の対応（シート2）'],
-    ['  row 12 → 収入合計'],['  row 29 → 支出合計'],['  row 31 → 収支合計'],
-    ['  row 40 → 現金残高'],['  row 42 → 資産合計'],['  row 45 → 仕事%'],
-    ['  row 47 → やりたいこと%'],['  row 53 → 健康平均'],
-    ['  row 61 → 達成数'],['  row 62 → 達成率'],[''],
-    ['■ お問い合わせ: http://diamond-town.com:3000/'],
-  ];
-  const wsG=XLSX.utils.aoa_to_sheet(guideData);
-  wsG['!cols']=[{wch:80}];
-  XLSX.utils.book_append_sheet(WB,wsG,'使い方ガイド');
-
-  XLSX.writeFile(WB,'HAMA_template.xlsx');
 }
+
 
 function initFutureSlider(){
   const sl=document.getElementById('future-range');
@@ -781,7 +882,15 @@ function renderCombo(){
         }}},
       },
       scales:{
-        x:{ticks:{color:tc,font:{size:10,family:'Space Mono'},maxRotation:0},grid:{color:gc}},
+        x:{ticks:{color:tc,font:{size:9,family:'Space Mono'},maxRotation:0,
+          callback:(val,idx)=>{
+            const m=MONTHS[idx];
+            if(!m) return val;
+            const mo=m.replace(/^\d{4}\//,'')+'月';
+            const age=getAge(m.split('/')[0])+'歳';
+            return [mo, age];
+          }
+        },grid:{color:gc}},
         yM:{position:'left',ticks:{color:tc,font:{size:9,family:'Space Mono'},callback:v=>v===0?'¥0':(v<0?'-':'')+'¥'+(Math.abs(v)/10000).toFixed(0)+'万'},grid:{color:gc},title:{display:true,text:'収入・収支・現金',color:tc,font:{size:9}}},
         yA:{position:'right',ticks:{color:'#5b3a8a',font:{size:9},callback:v=>'¥'+(v/10000).toFixed(0)+'万'},grid:{display:false},title:{display:true,text:'資産',color:'#5b3a8a',font:{size:9}}},
         yP:{position:'right',ticks:{color:'#1e6b6b',font:{size:9},callback:v=>v+''},grid:{display:false},offset:true,title:{display:true,text:'スコア/割合',color:'#1e6b6b',font:{size:9}}},
@@ -961,7 +1070,14 @@ function renderFuture(){
           title:{display:true,text:'資産（万円）',color:'#5b3a8a',font:{size:9}}};
         if(fa!==null){yA.max=fa; yA.min=-Math.round(fa*0.15);}
         return{
-          x:{ticks:{color:tc,font:{size:9,family:'Space Mono'},maxRotation:45,maxTicksLimit:20},grid:{color:gc}},
+          x:{ticks:{color:tc,font:{size:9,family:'Space Mono'},maxRotation:45,maxTicksLimit:20,
+          callback:(val,idx)=>{
+            const label=FUTURE_YEARS_LABEL[idx];
+            if(!label) return val;
+            const age=getAge(label)+'歳';
+            return [label, age];
+          }
+        },grid:{color:gc}},
           yM, yA,
           yP:{position:'right',ticks:{color:'#1e6b6b',font:{size:9},callback:v=>v+''},
             grid:{display:false},offset:true,title:{display:true,text:'スコア/割合',color:'#1e6b6b',font:{size:9}}},
@@ -1042,39 +1158,71 @@ document.getElementById('file-input').addEventListener('change',function(e){
     try{
       const wb=XLSX.read(ev.target.result,{type:'array'});
       /* シート2を優先、なければ2枚目 */
-      const sheetName=wb.SheetNames.includes('シート2')?'シート2':wb.SheetNames[1]||wb.SheetNames[0];
+      const sheetName=wb.SheetNames.includes('月次入力')?'月次入力':wb.SheetNames.includes('シート2')?'シート2':wb.SheetNames[1]||wb.SheetNames[0];
       const ws=wb.Sheets[sheetName];
       const raw=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
 
-      /* 年・月行を探す（行0か行1に年が入っている想定） */
-      const yearRow=raw[0]||[];const monthRow=raw[1]||[];
-      const newMonths=[];let curYear=null;
-      for(let c=4;c<yearRow.length;c++){
-        if(yearRow[c]!==''&&yearRow[c]!=null)curYear=+yearRow[c];
-        if(monthRow[c]!==''&&monthRow[c]!=null&&curYear){
-          newMonths.push(`${curYear}/${String(+monthRow[c]).padStart(2,'0')}`);
+      /* 月ラベル解析（テンプレート対応版）
+         行4(raw[3])のcol2〜に "2026年\n4月","5月"... が入っている想定
+         旧形式（行0に年・行1に月）にも対応 */
+      const newMonths=[];
+      let curYear=null;
+      const hdrRow=raw[3]||[];
+      // 新テンプレート: 行4のヘッダーから解析（col2〜）
+      for(let c=2;c<hdrRow.length-1;c++){
+        const v=String(hdrRow[c]||'').trim();
+        if(!v||v==='単位'||v==='メモ') break;
+        const yrMo=v.match(/(\d{4})[年\s].*?(\d{1,2})月/);
+        const moOnly=v.match(/^(\d{1,2})月$/);
+        if(yrMo){curYear=+yrMo[1];newMonths.push(`${curYear}/${String(+yrMo[2]).padStart(2,'0')}`);}
+        else if(moOnly&&curYear){newMonths.push(`${curYear}/${String(+moOnly[1]).padStart(2,'0')}`);}
+        else if(!isNaN(+v)&&+v>1&&+v<=12&&curYear){newMonths.push(`${curYear}/${String(+v).padStart(2,'0')}`);}
+      }
+      // 旧テンプレートフォールバック: 行0に年・行1に月
+      if(newMonths.length===0){
+        const yr0=raw[0]||[],mo1=raw[1]||[];
+        for(let c=4;c<yr0.length;c++){
+          if(yr0[c]!==''&&yr0[c]!=null)curYear=+yr0[c];
+          if(mo1[c]!==''&&mo1[c]!=null&&curYear)
+            newMonths.push(`${curYear}/${String(+mo1[c]).padStart(2,'0')}`);
         }
       }
-      if(newMonths.length===0){alert('月ラベルが読み取れませんでした。シート2の形式を確認してください。');return;}
+      if(newMonths.length===0){alert('月ラベルが読み取れませんでした。');return;}
 
       /* データ行マッピング（元ファイルの行番号に対応） */
       function rowArr(rowIdx){
-        return newMonths.map((_,ci)=>{const v=raw[rowIdx]?.[4+ci];return(v===''||v==null)?0:+v;});
+        // データ開始列: 新テンプレートはcol2、旧テンプレートはcol4
+        const dataStart=hdrRow[2]!=null&&hdrRow[2]!==''?2:4;
+        return newMonths.map((_,ci)=>{const v=raw[rowIdx]?.[dataStart+ci];return(v===''||v==null)?0:+v;});
       }
       MONTHS=[...newMonths];
-      R.inc    =rowArr(12);
-      R.exp    =rowArr(29);
-      R.bal    =R.inc.map((v,i)=>v-R.exp[i]);
-      R.cash   =rowArr(40);
-      R.asset  =rowArr(42);
-      R.work   =rowArr(45);
-      R.wantT  =rowArr(47);
-      R.avg_h  =rowArr(53);
-      R.ach    =rowArr(62);
-      R.hito   =rowArr(61);
-      R.mental =rowArr(50);
-      R.stamina=rowArr(51);
-      R.sleep  =rowArr(52);
+      // 生年月日（このテンプレートには専用セルなし）
+      const birthVal=raw[2]?.[4];
+      if(birthVal&&!isNaN(+birthVal)&&+birthVal>1900){
+        BIRTH_YEAR=+birthVal;
+        const inp=document.getElementById('birth-year-input');
+        if(inp) inp.value=BIRTH_YEAR;
+      }
+      // 行番号(0-indexed) = Excelテンプレートの行番号 - 1
+      // データ列はcol[2]〜（C列〜）
+      const incFixed=rowArr(46); // 行47: 収入合計
+      const expFixed=rowArr(47); // 行48: 支出固定合計
+      const expVar  =rowArr(48); // 行49: 支出変動合計
+      R.inc    =incFixed;
+      R.exp    =expFixed.map((_,i)=>expFixed[i]+expVar[i]);
+      R.bal    =rowArr(49);  // 行50: 収支差額
+      R.cash   =rowArr(27);  // 行28: 現金残高
+      R.invest =rowArr(28);  // 行29: 投資・株式
+      R.asset  =R.cash.map((v,i)=>v+(R.invest[i]||0));
+      R.work   =rowArr(32);  // 行33: 仕事%
+      R.life   =rowArr(33);  // 行34: 生活%
+      R.wantT  =rowArr(34);  // 行35: 自由%
+      R.stamina=rowArr(37);  // 行38: 体力
+      R.mental =rowArr(38);  // 行39: 精神
+      R.sleep  =rowArr(39);  // 行40: 睡眠
+      R.avg_h  =R.stamina.map((_,i)=>Math.round((R.stamina[i]+R.mental[i]+R.sleep[i])/3));
+      R.ach    =rowArr(42);  // 行43: やりたいこと達成率
+      R.hito   =rowArr(43);  // 行44: 人とのつながり
       curIdx=0;cmpIdx=Math.max(0,newMonths.length-1);
       document.getElementById('data-badge').textContent=`${sheetName} · ${newMonths[0]}〜${newMonths[newMonths.length-1]}`;
       document.getElementById('data-badge').style.background='#1e7a4a';
